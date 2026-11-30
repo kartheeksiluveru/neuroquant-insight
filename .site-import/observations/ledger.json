@@ -1,0 +1,754 @@
+{
+  "source_desktop": {
+    "name": "source_desktop",
+    "url": "https://v0-neuroquant.vercel.app/",
+    "viewport": "1280x900",
+    "scrollHeight": 3809,
+    "scrollWidth": 1280,
+    "overflowX": false,
+    "wheelPositions": [
+      900,
+      1800,
+      2700,
+      2909
+    ],
+    "bottomY": 2909,
+    "headingsCount": 12,
+    "headings": [
+      "Read the market\nbeneath the move.",
+      "Live telemetry",
+      "Volatility \u00d7\npattern invariance",
+      "Informed flow\nleaderboard",
+      "The quiet<br/>accumulation.",
+      "Peer shock\npropagation",
+      "Every signal has\na reason.",
+      "Error decay loop",
+      "Your radar",
+      "Signal thresholds",
+      "IONQ \u00b7 IonQ, Inc.",
+      "Stay ahead of\nthe signal."
+    ],
+    "canvases": 0,
+    "videos": 0,
+    "imgs": [],
+    "fallbacks": 0,
+    "visibleButtons": [
+      [
+        "A",
+        "N\nNEUROQUANT",
+        "#home"
+      ],
+      [
+        "A",
+        "TRADING",
+        "#home"
+      ],
+      [
+        "A",
+        "ANOMALY RADAR",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "BOARDROOM",
+        "#boardroom"
+      ],
+      [
+        "A",
+        "METHODOLOGY",
+        "#methodology"
+      ],
+      [
+        "A",
+        "WATCHLIST",
+        "#watchlist"
+      ],
+      [
+        "BUTTON",
+        "Search assets",
+        null
+      ],
+      [
+        "BUTTON",
+        "NQ",
+        null
+      ],
+      [
+        "A",
+        "Trades",
+        "#watchlist"
+      ],
+      [
+        "A",
+        "Market",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "4",
+        "#featured"
+      ],
+      [
+        "A",
+        "Help",
+        "#methodology"
+      ],
+      [
+        "BUTTON",
+        "AAPL",
+        null
+      ],
+      [
+        "BUTTON",
+        "5s",
+        null
+      ],
+      [
+        "BUTTON",
+        "1m",
+        null
+      ],
+      [
+        "BUTTON",
+        "1h",
+        null
+      ],
+      [
+        "BUTTON",
+        "Volatility details",
+        null
+      ],
+      [
+        "BUTTON",
+        "View all",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nIONQ\nTechnology\n0.94\n$2.4M\n38.2%",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nRKLB\nIndustrials\n0.88\n$1.8M\n31.6%",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nSOUN\nTechnology\n0.82\n$960K\n27.4%",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nAPP\nCommunication\n0.79\n$1.1M\n24.8%",
+        null
+      ],
+      [
+        "BUTTON",
+        "Inspect decision tree",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nMacro regime\nLiquidity, rates & broad risk appetite\nBulli",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nSector contagion\nPeer-relative shock propagation\nTechnolo",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nMicrostructure invariance\nPattern fidelity & order-book s",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nMulti-modal news NLP\nPublic catalyst and sentiment attrib",
+        null
+      ],
+      [
+        "BUTTON",
+        "05\nASI probability calibration\nOnline error correction, no f",
+        null
+      ],
+      [
+        "BUTTON",
+        "Watchlist settings",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ]
+    ],
+    "errors": []
+  },
+  "source_phone": {
+    "name": "source_phone",
+    "url": "https://v0-neuroquant.vercel.app/",
+    "viewport": "390x844",
+    "scrollHeight": 5895,
+    "scrollWidth": 390,
+    "overflowX": false,
+    "wheelPositions": [
+      844,
+      1688,
+      2532,
+      3376,
+      4220,
+      5051
+    ],
+    "bottomY": 5051,
+    "headingsCount": 12,
+    "headings": [
+      "Read the market\nbeneath the move.",
+      "Live telemetry",
+      "Volatility \u00d7\npattern invariance",
+      "Informed flow\nleaderboard",
+      "The quiet<br/>accumulation.",
+      "Peer shock\npropagation",
+      "Every signal has\na reason.",
+      "Error decay loop",
+      "Your radar",
+      "Signal thresholds",
+      "IONQ\n\u00b7 IonQ, Inc.",
+      "Stay ahead of\nthe signal."
+    ],
+    "canvases": 0,
+    "videos": 0,
+    "imgs": [],
+    "fallbacks": 0,
+    "visibleButtons": [
+      [
+        "A",
+        "N\nNEUROQUANT",
+        "#home"
+      ],
+      [
+        "BUTTON",
+        "NQ",
+        null
+      ],
+      [
+        "BUTTON",
+        "Toggle navigation",
+        null
+      ],
+      [
+        "A",
+        "Trades",
+        "#watchlist"
+      ],
+      [
+        "A",
+        "Market",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "4",
+        "#featured"
+      ],
+      [
+        "A",
+        "Help",
+        "#methodology"
+      ],
+      [
+        "BUTTON",
+        "AAPL",
+        null
+      ],
+      [
+        "BUTTON",
+        "5s",
+        null
+      ],
+      [
+        "BUTTON",
+        "1m",
+        null
+      ],
+      [
+        "BUTTON",
+        "1h",
+        null
+      ],
+      [
+        "BUTTON",
+        "Volatility details",
+        null
+      ],
+      [
+        "BUTTON",
+        "View all",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nIONQ\nTechnology\n0.94\n$2.4M\n38.2%",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nRKLB\nIndustrials\n0.88\n$1.8M\n31.6%",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nSOUN\nTechnology\n0.82\n$960K\n27.4%",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nAPP\nCommunication\n0.79\n$1.1M\n24.8%",
+        null
+      ],
+      [
+        "BUTTON",
+        "Inspect decision tree",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nMacro regime\nLiquidity, rates & broad risk appetite\nBulli",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nSector contagion\nPeer-relative shock propagation\nTechnolo",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nMicrostructure invariance\nPattern fidelity & order-book s",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nMulti-modal news NLP\nPublic catalyst and sentiment attrib",
+        null
+      ],
+      [
+        "BUTTON",
+        "05\nASI probability calibration\nOnline error correction, no f",
+        null
+      ],
+      [
+        "BUTTON",
+        "Watchlist settings",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ],
+      [
+        "BUTTON",
+        "IONQ\nIonQ, Inc.",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ],
+      [
+        "BUTTON",
+        "RKLB\nRocket Lab USA",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c7",
+        null
+      ],
+      [
+        "BUTTON",
+        "SOUN\nSoundHound AI",
+        null
+      ]
+    ],
+    "errors": []
+  },
+  "preview_desktop": {
+    "name": "preview_desktop",
+    "url": "http://localhost:8080/",
+    "viewport": "1280x900",
+    "scrollHeight": 3874,
+    "scrollWidth": 1280,
+    "overflowX": false,
+    "wheelPositions": [
+      900,
+      1800,
+      2700,
+      2974
+    ],
+    "bottomY": 2974,
+    "headingsCount": 12,
+    "headings": [
+      "Read the market\nbeneath the move.",
+      "Live telemetry",
+      "Volatility \u00d7\npattern invariance",
+      "Informed flow\nleaderboard",
+      "The quiet<br/>accumulation.",
+      "Peer shock\npropagation",
+      "Every signal has\na reason.",
+      "Error decay loop",
+      "Your radar",
+      "Signal thresholds",
+      "IONQ \u00b7 IonQ, Inc.",
+      "Stay ahead of\nthe signal."
+    ],
+    "canvases": 0,
+    "videos": 0,
+    "imgs": [],
+    "fallbacks": 0,
+    "visibleButtons": [
+      [
+        "A",
+        "N\nNEUROQUANT",
+        "#home"
+      ],
+      [
+        "A",
+        "TRADING",
+        "#home"
+      ],
+      [
+        "A",
+        "ANOMALY RADAR",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "BOARDROOM",
+        "#boardroom"
+      ],
+      [
+        "A",
+        "METHODOLOGY",
+        "#methodology"
+      ],
+      [
+        "A",
+        "WATCHLIST",
+        "#watchlist"
+      ],
+      [
+        "BUTTON",
+        "Search assets",
+        null
+      ],
+      [
+        "BUTTON",
+        "NQ",
+        null
+      ],
+      [
+        "A",
+        "Trades",
+        "#watchlist"
+      ],
+      [
+        "A",
+        "Market",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "4",
+        "#featured"
+      ],
+      [
+        "A",
+        "Help",
+        "#methodology"
+      ],
+      [
+        "BUTTON",
+        "AAPL",
+        null
+      ],
+      [
+        "BUTTON",
+        "5s",
+        null
+      ],
+      [
+        "BUTTON",
+        "1m",
+        null
+      ],
+      [
+        "BUTTON",
+        "1h",
+        null
+      ],
+      [
+        "BUTTON",
+        "Volatility details",
+        null
+      ],
+      [
+        "BUTTON",
+        "View all",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nIONQ\nTechnology\n0.94\n$2.4M\n38.2%",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nRKLB\nIndustrials\n0.88\n$1.8M\n31.6%",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nSOUN\nTechnology\n0.82\n$960K\n27.4%",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nAPP\nCommunication\n0.79\n$1.1M\n24.8%",
+        null
+      ],
+      [
+        "BUTTON",
+        "Inspect decision tree",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nMacro regime\nLiquidity, rates & broad risk appetite\nBulli",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nSector contagion\nPeer-relative shock propagation\nTechnolo",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nMicrostructure invariance\nPattern fidelity & order-book s",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nMulti-modal news NLP\nPublic catalyst and sentiment attrib",
+        null
+      ],
+      [
+        "BUTTON",
+        "05\nASI probability calibration\nOnline error correction, no f",
+        null
+      ],
+      [
+        "BUTTON",
+        "Watchlist settings",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ]
+    ],
+    "errors": []
+  },
+  "preview_phone": {
+    "name": "preview_phone",
+    "url": "http://localhost:8080/",
+    "viewport": "390x844",
+    "scrollHeight": 6002,
+    "scrollWidth": 390,
+    "overflowX": false,
+    "wheelPositions": [
+      844,
+      1688,
+      2532,
+      3376,
+      4220,
+      5064
+    ],
+    "bottomY": 5158,
+    "headingsCount": 12,
+    "headings": [
+      "Read the market\nbeneath the move.",
+      "Live telemetry",
+      "Volatility \u00d7\npattern invariance",
+      "Informed flow\nleaderboard",
+      "The quiet<br/>accumulation.",
+      "Peer shock\npropagation",
+      "Every signal has\na reason.",
+      "Error decay loop",
+      "Your radar",
+      "Signal thresholds",
+      "IONQ\n\u00b7 IonQ, Inc.",
+      "Stay ahead of\nthe signal."
+    ],
+    "canvases": 0,
+    "videos": 0,
+    "imgs": [],
+    "fallbacks": 0,
+    "visibleButtons": [
+      [
+        "A",
+        "N\nNEUROQUANT",
+        "#home"
+      ],
+      [
+        "BUTTON",
+        "NQ",
+        null
+      ],
+      [
+        "BUTTON",
+        "Toggle navigation",
+        null
+      ],
+      [
+        "A",
+        "Trades",
+        "#watchlist"
+      ],
+      [
+        "A",
+        "Market",
+        "#anomalies"
+      ],
+      [
+        "A",
+        "4",
+        "#featured"
+      ],
+      [
+        "A",
+        "Help",
+        "#methodology"
+      ],
+      [
+        "BUTTON",
+        "AAPL",
+        null
+      ],
+      [
+        "BUTTON",
+        "5s",
+        null
+      ],
+      [
+        "BUTTON",
+        "1m",
+        null
+      ],
+      [
+        "BUTTON",
+        "1h",
+        null
+      ],
+      [
+        "BUTTON",
+        "Volatility details",
+        null
+      ],
+      [
+        "BUTTON",
+        "View all",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nIONQ\nTechnology\n0.94\n$2.4M\n38.2%",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nRKLB\nIndustrials\n0.88\n$1.8M\n31.6%",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nSOUN\nTechnology\n0.82\n$960K\n27.4%",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nAPP\nCommunication\n0.79\n$1.1M\n24.8%",
+        null
+      ],
+      [
+        "BUTTON",
+        "Inspect decision tree",
+        null
+      ],
+      [
+        "BUTTON",
+        "01\nMacro regime\nLiquidity, rates & broad risk appetite\nBulli",
+        null
+      ],
+      [
+        "BUTTON",
+        "02\nSector contagion\nPeer-relative shock propagation\nTechnolo",
+        null
+      ],
+      [
+        "BUTTON",
+        "03\nMicrostructure invariance\nPattern fidelity & order-book s",
+        null
+      ],
+      [
+        "BUTTON",
+        "04\nMulti-modal news NLP\nPublic catalyst and sentiment attrib",
+        null
+      ],
+      [
+        "BUTTON",
+        "05\nASI probability calibration\nOnline error correction, no f",
+        null
+      ],
+      [
+        "BUTTON",
+        "Watchlist settings",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ],
+      [
+        "BUTTON",
+        "IONQ\nIonQ, Inc.",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c6",
+        null
+      ],
+      [
+        "BUTTON",
+        "RKLB\nRocket Lab USA",
+        null
+      ],
+      [
+        "BUTTON",
+        "\u25c7",
+        null
+      ],
+      [
+        "BUTTON",
+        "SOUN\nSoundHound AI",
+        null
+      ]
+    ],
+    "errors": []
+  }
+}
