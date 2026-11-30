@@ -1,9 +1,18 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import capturedCSS from "../styles/site.css?raw";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "NeuroQuant — Adaptive Market Intelligence" }] }),
+  head: () => ({
+    meta: [
+      { title: "NeuroQuant — Adaptive Market Intelligence" },
+      { name: "description", content: "Live price action, informed flow, and hidden catalysts—calibrated continuously by the ASI engine." },
+      { property: "og:title", content: "NeuroQuant — Adaptive Market Intelligence" },
+      { property: "og:description", content: "Live price action, informed flow, and hidden catalysts—calibrated continuously by the ASI engine." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   staticData: { importedDocument: { html: { "lang": "en" }, body: { "className": "\x61ntialiased", "data-site-import-popup-incomplete": "document-menu-ownership", "data-site-import-responsive-incomplete": "class-range-budget" } } },
   component: Index,
 });
@@ -11,6 +20,17 @@ export const Route = createFileRoute("/")({
 function Index() {
   const importedViewportWidth = useSyncExternalStore(subscribeMobile, () => window.innerWidth, () => 1440);
   const isMobile = importedViewportWidth <= 767;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeInterval, setActiveInterval] = useState<"5s" | "1m" | "1h">("1m");
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
   return (
     <>
       <style>{capturedCSS}</style>
@@ -24,12 +44,16 @@ function Index() {
             <span className="brand-mark place-items-center">N</span>
             <span className="brand-name">NEURO<span>QUANT</span></span>
           </a>
-          <nav className="nav-links gap-[5px] [@media(max-width:740px)]:flex-col [@media(max-width:740px)]:left-[14px] [@media(max-width:740px)]:right-[14px]" aria-label="Main navigation">
-            <a href="#home">TRADING</a>
-            <a href="#anomalies">ANOMALY RADAR</a>
-            <a href="#boardroom">BOARDROOM</a>
-            <a href="#methodology">METHODOLOGY</a>
-            <a href="#watchlist">WATCHLIST</a>
+          <nav
+            className="nav-links gap-[5px] [@media(max-width:740px)]:flex-col [@media(max-width:740px)]:left-[14px] [@media(max-width:740px)]:right-[14px]"
+            style={mobileMenuOpen && isMobile ? { display: "flex" } : undefined}
+            aria-label="Main navigation"
+          >
+            <a href="#home" onClick={() => setMobileMenuOpen(false)}>TRADING</a>
+            <a href="#anomalies" onClick={() => setMobileMenuOpen(false)}>ANOMALY RADAR</a>
+            <a href="#boardroom" onClick={() => setMobileMenuOpen(false)}>BOARDROOM</a>
+            <a href="#methodology" onClick={() => setMobileMenuOpen(false)}>METHODOLOGY</a>
+            <a href="#watchlist" onClick={() => setMobileMenuOpen(false)}>WATCHLIST</a>
           </nav>
           <div className={"\x74op-actions items-center"}>
             <span className="core-status whitespace-nowrap"><i /> ASI CORE: ONLINE</span>
@@ -40,7 +64,12 @@ function Index() {
               </svg>
             </button>
             <button className="nav-cta profile-cta gap-[9px] place-items-center">NQ <span className="profile-online [right:0px]" /></button>
-            <button className="menu-toggle [@media(max-width:740px)]:place-items-center" aria-label="Toggle navigation">
+            <button
+              className="menu-toggle [@media(max-width:740px)]:place-items-center"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
               <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 5h16" />
                 <path d="M4 12h16" />
@@ -97,9 +126,15 @@ function Index() {
                     <span>/ NEUROQUANT FEED</span>
                   </div>
                   <div className="intervals" aria-label="Chart interval">
-                    <button className="">5s</button>
-                    <button className="interval-active">1m</button>
-                    <button className="">1h</button>
+                    {(["5s", "1m", "1h"] as const).map((iv) => (
+                      <button
+                        key={iv}
+                        className={activeInterval === iv ? "interval-active" : ""}
+                        onClick={() => setActiveInterval(iv)}
+                      >
+                        {iv}
+                      </button>
+                    ))}
                   </div>
                   <div className="terminal-live whitespace-nowrap"><i /> STREAMING</div>
                 </div>
