@@ -1,0 +1,43 @@
+{
+  "source": {
+    "desktop_search": {
+      "tag": "INPUT",
+      "text": "Search assets...",
+      "visible": true
+    },
+    "desktop_timeframe_1h": {
+      "changed": true
+    },
+    "desktop_aapl_dropdown": [
+      "NVDA\nNVIDIA Corp."
+    ],
+    "phone_menu_links": [
+      "TRADING",
+      "ANOMALY RADAR",
+      "BOARDROOM",
+      "METHODOLOGY",
+      "WATCHLIST",
+      "Anomaly radar",
+      "Methodology",
+      "Boardroom models"
+    ]
+  },
+  "preview": {
+    "desktop_search": {
+      "tag": "INPUT",
+      "text": "Search assets...",
+      "visible": true
+    },
+    "desktop_timeframe_1h": {
+      "changed": false
+    },
+    "desktop_aapl_dropdown": [
+      "NVDA\nNVIDIA Corp."
+    ],
+    "phone_menu_links": [
+      "Anomaly radar",
+      "Methodology",
+      "Boardroom models"
+    ]
+  }
+}
