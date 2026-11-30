@@ -29,12 +29,17 @@
       "visible": true
     },
     "desktop_timeframe_1h": {
-      "changed": false
+      "changed": true
     },
     "desktop_aapl_dropdown": [
       "NVDA\nNVIDIA Corp."
     ],
     "phone_menu_links": [
+      "TRADING",
+      "ANOMALY RADAR",
+      "BOARDROOM",
+      "METHODOLOGY",
+      "WATCHLIST",
       "Anomaly radar",
       "Methodology",
       "Boardroom models"
