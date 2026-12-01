@@ -3,15 +3,18 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, Radio, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { CHANNELS, visibleNews, zeroNewsAnomalies, type ChannelId } from "@/lib/news";
+import { CHANNELS, visibleNews, zeroNewsAnomalies, type ChannelId, type NewsStream } from "@/lib/news";
 import { newsQueryOptions } from "@/lib/news-query";
 
 function relativeTime(date: string, now: string) {
   const minutes = Math.max(0, Math.floor((Date.parse(now) - Date.parse(date)) / 60_000));
   return minutes < 1 ? "JUST NOW" : minutes < 60 ? `${minutes}M AGO` : `${Math.floor(minutes / 60)}H AGO`;
 }
-export function NewsWire() {
-  const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery(newsQueryOptions);
+export function NewsWire({ initialData }: { initialData: NewsStream }) {
+  const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery({
+    ...newsQueryOptions,
+    initialData,
+  });
   const [now, setNow] = useState<string | null>(null);
   useEffect(() => {
     const updateNow = () => setNow(new Date().toISOString());

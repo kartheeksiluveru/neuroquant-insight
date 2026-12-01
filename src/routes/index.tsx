@@ -5,7 +5,9 @@ import { NewsWire } from "@/components/news-wire";
 import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(newsQueryOptions),
+  loader: async ({ context }) => ({
+    news: await context.queryClient.ensureQueryData(newsQueryOptions),
+  }),
   head: () => ({
     meta: [
       { title: "NeuroQuant — Adaptive Market Intelligence" },
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const { news } = Route.useLoaderData();
   const importedViewportWidth = useSyncExternalStore(subscribeMobile, () => window.innerWidth, () => 1440);
   const isMobile = importedViewportWidth <= 767;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -498,8 +501,8 @@ function Index() {
             <b className="green">−18.6% <small>30D</small></b>
           </div>
           <div className="market-asof mono [@media(max-width:740px)]:[grid-column:span_2]">NYSE · NASDAQ <span /> 14:32:08 ET</div>
-        </div>
-        <NewsWire />
+          </div>
+        <NewsWire initialData={news} />
         <ImportedSectionVolatilityPatternInvariance />
         <ImportedSectionEverySignalHasaReason />
         <ImportedSectionYourRadar />
