@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, Radio, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,13 @@ function relativeTime(date: string, now: string) {
 }
 export function NewsWire() {
   const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery(newsQueryOptions);
+  const [now, setNow] = useState<string | null>(null);
+  useEffect(() => {
+    const updateNow = () => setNow(new Date().toISOString());
+    updateNow();
+    const interval = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
   const data = { ...raw, items: raw?.items ?? [], health: raw?.health ?? [], headline_coverage: raw?.headline_coverage ?? [], volatility: raw?.volatility ?? null };
   const [enabled, setEnabled] = useState<ChannelId[]>(CHANNELS.map(channel => channel.id));
   const [filter, setFilter] = useState<"all" | "catalysts">("all");
@@ -77,7 +84,7 @@ export function NewsWire() {
           {shown.map(item => {
             const channel = CHANNELS.find(c => c.id === item.channel);
             return <article className="wire-story" key={item.id}>
-              <div className="wire-story-top"><span className="wire-source">[{channel?.tag ?? item.channel.toUpperCase()}]</span><time dateTime={item.timestamp_utc}>{relativeTime(item.timestamp_utc, data.generated_at)}</time></div>
+              <div className="wire-story-top"><span className="wire-source">[{channel?.tag ?? item.channel.toUpperCase()}]</span><time dateTime={item.timestamp_utc} aria-label={now ? undefined : "Publication age loading"}>{now ? relativeTime(item.timestamp_utc, now) : "—"}</time></div>
               <a href={item.url} target="_blank" rel="noopener noreferrer" className="wire-headline">{item.headline}<ArrowUpRight size={17} aria-hidden="true" /></a>
               <div className="wire-story-bottom">
                 <div className="wire-story-tags">{item.matched_tickers.map(ticker => <span key={ticker} className="wire-ticker">{ticker}</span>)}{item.channel_consensus_count >= 3 && <span className="wire-consensus"><Radio size={12} /> {item.channel_consensus_count}X WIRE CONSENSUS</span>}{item.urgency_tag === "MACRO_CATALYST" && <span className="wire-macro">MACRO CATALYST</span>}</div>
