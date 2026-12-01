@@ -11,7 +11,8 @@ function relativeTime(date: string, now: string) {
   return minutes < 1 ? "JUST NOW" : minutes < 60 ? `${minutes}M AGO` : `${Math.floor(minutes / 60)}H AGO`;
 }
 export function NewsWire() {
-  const { data, refetch, isFetching, isRefetchError } = useSuspenseQuery(newsQueryOptions);
+  const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery(newsQueryOptions);
+  const data = { ...raw, items: raw?.items ?? [], health: raw?.health ?? [], headline_coverage: raw?.headline_coverage ?? [], volatility: raw?.volatility ?? null };
   const [enabled, setEnabled] = useState<ChannelId[]>(CHANNELS.map(channel => channel.id));
   const [filter, setFilter] = useState<"all" | "catalysts">("all");
   const [search, setSearch] = useState("");
