@@ -1,7 +1,7 @@
-# News wire
-- [x] Add channel controls and live wire in the existing dashboard.
-- [x] Add concurrent news aggregation, deduplication, health and velocity API.
-- [x] Validate channel filtering, consensus and anomaly rules.
-- [x] Apply and test the original 25-ticker universe.
-- [ ] Connect volatility-driven zero-news alerts (waiting for the user's volatility source).
-- [ ] Activate Finnhub / Marketaux JSON feeds (waiting for provider credentials).
+# NeuroQuant 100-Stock Continuous Engine
+- [x] Channel controls and live wire in the dashboard.
+- [ ] Upgrade universe to 100 stocks with aliases and expanded news plugins (Yahoo Finance, SEC Form 4/8-K, Economic Times).
+- [ ] Add persistent 10-minute deep scan cycle (`/api/cycle/10m`, `/api/public/cycle/10m`) and managed 10-minute schedule.
+- [ ] Add high-frequency live price loop (`/api/prices/live`) with pause/resume and market hours indicator.
+- [ ] Wire 100-stock switcher + live price ticks into hero terminal, add 10-minute cycle timer & delta strip, and build searchable 100-stock live matrix with breakdown drawer.
+- [ ] Verify with unit tests and Playwright end-to-end check.

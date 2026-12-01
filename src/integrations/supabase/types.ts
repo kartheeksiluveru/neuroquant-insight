@@ -14,7 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      stock_cycle_snapshots: {
+        Row: {
+          coverage_complete: boolean
+          created_at: string
+          cycle_at: string
+          id: string
+          payload: Json
+          plugins_online: number
+          plugins_total: number
+          price_source: string
+          stocks_scanned: number
+        }
+        Insert: {
+          coverage_complete?: boolean
+          created_at?: string
+          cycle_at?: string
+          id?: string
+          payload: Json
+          plugins_online?: number
+          plugins_total?: number
+          price_source?: string
+          stocks_scanned?: number
+        }
+        Update: {
+          coverage_complete?: boolean
+          created_at?: string
+          cycle_at?: string
+          id?: string
+          payload?: Json
+          plugins_online?: number
+          plugins_total?: number
+          price_source?: string
+          stocks_scanned?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
