@@ -14,4 +14,5 @@ describe("News wire rules", () => {
   it("alerts only above three sigma with zero headlines", () => { expect(zeroNewsAnomalies([{ ticker: "TSLA", sigma: 3 }, { ticker: "SPY", sigma: 3.1 }, { ticker: "NVDA", sigma: 4 }], [item("cnbc")], true)).toEqual([{ ticker: "SPY", sigma: 3.1 }]); });
   it("does not claim zero news when sources are unavailable", () => { expect(zeroNewsAnomalies([{ ticker: "SPY", sigma: 4 }], [], false)).toEqual([]); });
   it("does not fabricate anomalies without live volatility data", () => { expect(zeroNewsAnomalies(null, [], true)).toEqual([]); });
+  it("includes headline coverage beyond the fifty displayed stories", () => { const coverage = Array.from({ length: 51 }, (_, i) => ({ matched_tickers: i === 50 ? ["TSLA"] : ["NVDA"] })); expect(zeroNewsAnomalies([{ ticker: "TSLA", sigma: 4 }], coverage, true)).toEqual([]); });
 });

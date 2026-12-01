@@ -19,7 +19,7 @@ export interface NewsItem {
 }
 export interface PluginHealth { channel: ChannelId; status: "ONLINE" | "DEGRADED"; count: number; detail: string }
 export interface VolatilitySignal { ticker: string; sigma: number }
-export interface NewsStream { items: NewsItem[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
+export interface NewsStream { items: NewsItem[]; headline_coverage: Pick<NewsItem, "channels" | "matched_tickers">[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
 export function matchTickers(headline: string) {
   const upper = headline.toUpperCase();
   return NEUROQUANT_UNIVERSE.filter(ticker => [ticker, ...(aliases[ticker] ?? [])].some(term => {
@@ -69,7 +69,7 @@ export function newsVelocity(items: NewsItem[], now: number) {
   }
   return velocity;
 }
-export function zeroNewsAnomalies(signals: VolatilitySignal[] | null, items: NewsItem[], coverageComplete: boolean) {
+export function zeroNewsAnomalies(signals: VolatilitySignal[] | null, items: Pick<NewsItem, "matched_tickers">[], coverageComplete: boolean) {
   if (!signals || !coverageComplete) return [];
   return signals.filter(signal => Math.abs(signal.sigma) > 3 && !items.some(item => item.matched_tickers.includes(signal.ticker)));
 }

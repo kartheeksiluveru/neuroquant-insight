@@ -19,7 +19,8 @@ export function NewsWire() {
   const health = data.health.filter(plugin => enabled.includes(plugin.channel));
   const online = health.filter(plugin => plugin.status === "ONLINE").length;
   const coverageComplete = enabled.length > 0 && health.length === enabled.length && health.every(plugin => plugin.status === "ONLINE");
-  const anomalies = zeroNewsAnomalies(data.volatility, items, coverageComplete);
+  const fullCoverage = data.headline_coverage.filter(story => story.channels.some(channel => enabled.includes(channel)));
+  const anomalies = zeroNewsAnomalies(data.volatility, fullCoverage, coverageComplete && !isRefetchError);
   const shown = items.filter(item => (filter === "all" || item.channel_consensus_count >= 3 || item.matched_tickers.length > 0) && `${item.headline} ${item.matched_tickers.join(" ")}`.toLowerCase().includes(search.toLowerCase()));
   const consensus = items.filter(item => item.channel_consensus_count >= 3).length;
   return (

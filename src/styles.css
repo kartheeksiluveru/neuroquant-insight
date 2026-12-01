@@ -253,7 +253,7 @@
 .wire-switch { width: 28px; height: 16px; background: var(--wire-border); box-shadow: none; }
 .wire-switch[data-state=checked] { background: var(--wire-primary); }
 .wire-switch[data-state=unchecked] { background: var(--wire-border); }
-.wire-switch > span { width: 12px; height: 12px; background: var(--wire-background); }
+.wire-switch > span { width: 12px; height: 12px; background: var(--wire-background); translate: none; }
 .wire-switch > span[data-state=checked] { transform: translateX(12px); }
 .wire-terminal { border: 1px solid var(--wire-border); border-radius: 6px; overflow: hidden; background: var(--wire-glass); }
 .wire-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--wire-border); }

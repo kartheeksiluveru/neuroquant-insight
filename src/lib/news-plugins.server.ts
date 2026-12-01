@@ -109,7 +109,7 @@ async function collect(finnhubKey?: string, marketauxKey?: string): Promise<News
   const now = Date.now();
   const recent = all.filter(item => Date.parse(item.timestamp_utc) <= now && Date.parse(item.timestamp_utc) >= now - 86_400_000);
   const items = deduplicateNews(recent);
-  return { items, health, velocity: newsVelocity(items, now), generated_at: new Date(now).toISOString(), volatility: null, universe_provisional: false };
+  return { items, headline_coverage: items.map(item => ({ channels: item.channels, matched_tickers: item.matched_tickers })), health, velocity: newsVelocity(items, now), generated_at: new Date(now).toISOString(), volatility: null, universe_provisional: false };
 }
 export async function getNewsStream(finnhubKey?: string, marketauxKey?: string) {
   if (cached && cached.until > Date.now()) return cached.data;
