@@ -20,7 +20,13 @@ export abstract class BaseNewsPlugin {
   constructor(public channel: ChannelId) {}
   abstract fetch(): Promise<{ items: NewsItem[]; degraded: boolean; detail: string }>;
   protected async request(url: string) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(4000), headers: { Accept: "application/rss+xml, application/xml, application/json, text/xml" } });
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        Accept: "application/rss+xml, application/xml, application/atom+xml, application/json, text/xml",
+        "User-Agent": "NeuroQuant/1.0 (market-telemetry@neuroquant.app)",
+      },
+    });
     if (!response.ok) throw new Error("Source unavailable");
     return response;
   }
@@ -88,17 +94,37 @@ export function pluginRegistry(finnhubKey?: string, marketauxKey?: string): Base
     new RSSPlugin("marketwatch", [{ network: "marketwatch", url: "https://feeds.marketwatch.com/marketwatch/realtimeheadlines" }]),
     new RSSPlugin("ft", [{ network: "ft", url: "https://www.ft.com/?format=rss" }]),
     new RSSPlugin("wsj", [{ network: "wsj", url: google("when:4h site:wsj.com") }]),
+    new RSSPlugin("yahoo", [{ network: "yahoo", url: "https://finance.yahoo.com/news/rssindex" }]),
     new RSSPlugin("seekingalpha", [{ network: "seekingalpha", url: "https://seekingalpha.com/market_currents.xml" }]),
     new RSSPlugin("nasdaq", [{ network: "nasdaq", url: "https://www.nasdaq.com/feed/rssoutbound?category=Markets" }]),
+    new RSSPlugin("sec", [
+      { network: "sec-4", url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&count=40&output=atom" },
+      { network: "sec-8k", url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=40&output=atom" },
+    ]),
     new RSSPlugin("centralbank", [{ network: "fed", url: "https://www.federalreserve.gov/feeds/press_all.xml" }, { network: "ecb", url: "https://www.ecb.europa.eu/rss/pub.html" }]),
+    new RSSPlugin("etmarkets", [{ network: "etmarkets", url: "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms" }]),
     new JSONPlugin(finnhubKey, marketauxKey),
   ];
+}
+async function mapPool<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      const item = items[idx];
+      if (item === undefined) break;
+      try { results[idx] = { status: "fulfilled", value: await fn(item, idx) }; }
+      catch (reason) { results[idx] = { status: "rejected", reason }; }
+    }
+  }));
+  return results;
 }
 let cached: { until: number; data: NewsStream } | undefined;
 let pending: Promise<NewsStream> | undefined;
 async function collect(finnhubKey?: string, marketauxKey?: string): Promise<NewsStream> {
   const plugins = pluginRegistry(finnhubKey, marketauxKey);
-  const results = await Promise.allSettled(plugins.map(plugin => plugin.fetch()));
+  const results = await mapPool(plugins, 6, plugin => plugin.fetch());
   const all: NewsItem[] = [];
   const health: PluginHealth[] = CHANNELS.map((channel, index) => {
     const result = results[index];
