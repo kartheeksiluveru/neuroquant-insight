@@ -10,9 +10,8 @@ export const CHANNELS = [
   { id: "finnhub", label: "FINNHUB", tag: "FINNHUB WIRE" },
 ] as const;
 export type ChannelId = (typeof CHANNELS)[number]["id"];
-// Provisional until the owner supplies their 25-ticker universe.
-export const NEUROQUANT_UNIVERSE = ["NVDA", "TSLA", "SPY", "QQQ", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "AMD", "AVGO", "PLTR", "IONQ", "RKLB", "COIN", "MSTR", "JPM", "GS", "BAC", "XOM", "CVX", "WMT", "NFLX", "INTC", "SMCI"];
-const aliases: Record<string, string[]> = { NVDA: ["NVIDIA"], TSLA: ["TESLA"], AAPL: ["APPLE"], MSFT: ["MICROSOFT"], AMZN: ["AMAZON"], GOOGL: ["GOOGLE", "ALPHABET"], META: ["META"], AMD: ["ADVANCED MICRO DEVICES"], AVGO: ["BROADCOM"], PLTR: ["PALANTIR"], RKLB: ["ROCKET LAB"], COIN: ["COINBASE"], MSTR: ["MICROSTRATEGY"], JPM: ["JPMORGAN"], GS: ["GOLDMAN SACHS"], XOM: ["EXXON"], CVX: ["CHEVRON"], WMT: ["WALMART"], NFLX: ["NETFLIX"], INTC: ["INTEL"], SMCI: ["SUPER MICRO"] };
+export const NEUROQUANT_UNIVERSE = ["NVDA", "TSLA", "PLTR", "AMD", "COIN", "MSTR", "NFLX", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "GS", "JPM", "BAC", "BA", "INTC", "DIS", "PFE", "MRNA", "LLY", "SPY", "QQQ", "XLE", "^VIX"];
+const aliases: Record<string, string[]> = { NVDA: ["NVIDIA"], TSLA: ["TESLA"], AAPL: ["APPLE"], MSFT: ["MICROSOFT"], AMZN: ["AMAZON"], GOOGL: ["GOOGLE", "ALPHABET"], META: ["META"], AMD: ["ADVANCED MICRO DEVICES"], PLTR: ["PALANTIR"], COIN: ["COINBASE"], MSTR: ["MICROSTRATEGY"], JPM: ["JPMORGAN"], GS: ["GOLDMAN SACHS"], BAC: ["BANK OF AMERICA"], BA: ["BOEING"], NFLX: ["NETFLIX"], INTC: ["INTEL"], DIS: ["DISNEY"], PFE: ["PFIZER"], MRNA: ["MODERNA"], LLY: ["ELI LILLY"], "^VIX": ["VIX", "VOLATILITY INDEX"] };
 export interface NewsItem {
   id: string; channel: ChannelId; headline: string; url: string; timestamp_utc: string;
   matched_tickers: string[]; urgency_tag: string; sentiment_score: number;
@@ -23,7 +22,10 @@ export interface VolatilitySignal { ticker: string; sigma: number }
 export interface NewsStream { items: NewsItem[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
 export function matchTickers(headline: string) {
   const upper = headline.toUpperCase();
-  return NEUROQUANT_UNIVERSE.filter(ticker => [ticker, ...(aliases[ticker] ?? [])].some(term => new RegExp(`\\b${term}\\b`).test(upper)));
+  return NEUROQUANT_UNIVERSE.filter(ticker => [ticker, ...(aliases[ticker] ?? [])].some(term => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^A-Z0-9])${escaped}(?=$|[^A-Z0-9])`).test(upper);
+  }));
 }
 export function headlineSimilarity(a: string, b: string) {
   const tokens = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean));

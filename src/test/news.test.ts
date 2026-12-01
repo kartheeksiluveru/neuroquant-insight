@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deduplicateNews, headlineSimilarity, matchTickers, newsVelocity, visibleNews, zeroNewsAnomalies, type ChannelId, type NewsItem } from "@/lib/news";
+import { NEUROQUANT_UNIVERSE, deduplicateNews, headlineSimilarity, matchTickers, newsVelocity, visibleNews, zeroNewsAnomalies, type ChannelId, type NewsItem } from "@/lib/news";
 const item = (channel: ChannelId, headline = "NVDA earnings beat estimates as shares surge", timestamp = "2026-12-01T06:00:00Z"): NewsItem => ({ id: channel, channel, channels: [channel], networks: [channel], headline, url: "https://example.com/story", timestamp_utc: timestamp, matched_tickers: ["NVDA"], urgency_tag: "NEWS", sentiment_score: 0, channel_consensus_count: 1 });
 describe("News wire rules", () => {
+  it("uses the owner's original 25-ticker universe exactly", () => { expect(NEUROQUANT_UNIVERSE).toEqual(["NVDA", "TSLA", "PLTR", "AMD", "COIN", "MSTR", "NFLX", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "GS", "JPM", "BAC", "BA", "INTC", "DIS", "PFE", "MRNA", "LLY", "SPY", "QQQ", "XLE", "^VIX"]); });
+  it("matches the caret-prefixed volatility index", () => { expect(matchTickers("^VIX spikes as volatility index rises")).toEqual(["^VIX"]); });
   it("matches ticker symbols and company aliases", () => { expect(matchTickers("Nvidia and TSLA earnings")).toEqual(["NVDA", "TSLA"]); });
   it("requires greater than 75 percent token overlap", () => { expect(headlineSimilarity("one two three", "one two three four")).toBe(0.75); expect(deduplicateNews([item("cnbc", "one two three"), item("ft", "one two three four")])).toHaveLength(2); });
   it("marks three distinct networks as a high velocity catalyst", () => { const stories = deduplicateNews([item("cnbc"), item("ft"), item("marketwatch")]); expect(stories).toHaveLength(1); expect(stories[0]?.channel_consensus_count).toBe(3); expect(stories[0]?.urgency_tag).toBe("HIGH_VELOCITY_CATALYST"); });
