@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- News providers live in server-only plugin modules and return one browser-safe news schema; this isolates feed failures and keeps credentials off the client.
+- The news wire uses a route-primed Query cache with 20-second refreshes and the same aggregation service as its HTTP endpoint; this keeps initial and refreshed data consistent.
+- Never infer a zero-news anomaly from failed feeds, a truncated news list, or simulated prices; incomplete coverage cannot establish zero public catalysts.

@@ -1,8 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import capturedCSS from "../styles/site.css?raw";
+import { NewsWire } from "@/components/news-wire";
+import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(newsQueryOptions),
   head: () => ({
     meta: [
       { title: "NeuroQuant — Adaptive Market Intelligence" },
@@ -52,6 +55,7 @@ function Index() {
             <a href="#home" onClick={() => setMobileMenuOpen(false)}>TRADING</a>
             <a href="#anomalies" onClick={() => setMobileMenuOpen(false)}>ANOMALY RADAR</a>
             <a href="#boardroom" onClick={() => setMobileMenuOpen(false)}>BOARDROOM</a>
+            <a href="#news-wire" onClick={() => setMobileMenuOpen(false)}>NEWS WIRE</a>
             <a href="#methodology" onClick={() => setMobileMenuOpen(false)}>METHODOLOGY</a>
             <a href="#watchlist" onClick={() => setMobileMenuOpen(false)}>WATCHLIST</a>
           </nav>
@@ -495,6 +499,7 @@ function Index() {
           </div>
           <div className="market-asof mono [@media(max-width:740px)]:[grid-column:span_2]">NYSE · NASDAQ <span /> 14:32:08 ET</div>
         </div>
+        <NewsWire />
         <ImportedSectionVolatilityPatternInvariance />
         <ImportedSectionEverySignalHasaReason />
         <ImportedSectionYourRadar />
