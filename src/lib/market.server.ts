@@ -127,8 +127,9 @@ export async function runCycle10m(finnhubKey?: string, marketauxKey?: string): P
 
   const prevRow = prevRows?.[0];
   const prevMap = new Map<string, StockCycleMetric>();
-  if (prevRow && Array.isArray((prevRow.payload as { stocks?: StockCycleMetric[] } | null)?.stocks)) {
-    for (const s of (prevRow.payload as { stocks: StockCycleMetric[] }).stocks) prevMap.set(s.ticker, s);
+  const prevPayload = prevRow?.payload as unknown as { stocks?: StockCycleMetric[] } | null;
+  if (Array.isArray(prevPayload?.stocks)) {
+    for (const s of prevPayload.stocks) prevMap.set(s.ticker, s);
   }
 
   const nowMs = Date.now();
@@ -181,7 +182,7 @@ export async function getLatestCycle10m(finnhubKey?: string, marketauxKey?: stri
       const latest = rows?.[0];
       if (latest) {
         const age = Date.now() - Date.parse(latest.cycle_at);
-        const payload = latest.payload as { stocks?: StockCycleMetric[] } | null;
+        const payload = latest.payload as unknown as { stocks?: StockCycleMetric[] } | null;
         if (age < CYCLE_TTL_MS && Array.isArray(payload?.stocks) && payload.stocks.length === NEUROQUANT_100_UNIVERSE.length) {
           const snap: CycleSnapshot = {
             cycle_at: latest.cycle_at,
