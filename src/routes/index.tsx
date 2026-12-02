@@ -47,7 +47,12 @@ function Index() {
         <div className={"\x67rid-texture [mask-image:linear-gradient(rgb(0,0,0)_0px,rgba(0,0,0,0)_70%)] [z-index:-1]"} />
         <header className="topbar items-center gap-[20px] justify-between [z-index:5]">
           <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
-            <span className="brand-mark place-items-center">N</span>
+            <svg className="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path d="M19.5 3.4a16.6 16.6 0 0 1 11.7 4.8M35.2 19.5a15.8 15.8 0 0 1-4.7 11.7M19.5 36.6a16.6 16.6 0 0 1-11.7-4.8M3.4 20.5A16.1 16.1 0 0 1 8.2 8.3" stroke="currentColor" strokeOpacity=".58" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M9.5 27.6 16 21l4.2 3.2 10.5-11" stroke="var(--lime)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M25.8 13.2h5.1v5.1" stroke="var(--lime)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10.1 28.6v-4.2m5.7-1v-5m5.6 3.5v-4.5" stroke="var(--lime)" strokeOpacity=".7" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
             <span className="brand-name">NEURO<span>QUANT</span></span>
           </a>
           <nav
@@ -516,8 +521,13 @@ function Index() {
           </div>
           <div className="footer-links [z-index:1]">
             <div className="footer-brand [@media(max-width:740px)]:[grid-column:span_2]">
-              <a className="brand items-center gap-[10px]" href="#home">
-                <span className="brand-mark place-items-center">N</span>
+              <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
+                <svg className="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path d="M19.5 3.4a16.6 16.6 0 0 1 11.7 4.8M35.2 19.5a15.8 15.8 0 0 1-4.7 11.7M19.5 36.6a16.6 16.6 0 0 1-11.7-4.8M3.4 20.5A16.1 16.1 0 0 1 8.2 8.3" stroke="currentColor" strokeOpacity=".58" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M9.5 27.6 16 21l4.2 3.2 10.5-11" stroke="var(--lime)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M25.8 13.2h5.1v5.1" stroke="var(--lime)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10.1 28.6v-4.2m5.7-1v-5m5.6 3.5v-4.5" stroke="var(--lime)" strokeOpacity=".7" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
                 <span className="brand-name">NEURO<span>QUANT</span></span>
               </a>
               <p>Adaptive market intelligence.<br />For the signals hiding in plain sight.</p>
