@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { formatEasternTime } from "@/lib/format-time";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
@@ -240,30 +241,34 @@ export function LiveHeroTerminal({
               <label className="sr-only" htmlFor="hero-ticker-search">
                 Search the 100-stock universe
               </label>
-              <input
-                ref={inputRef}
-                id="hero-ticker-search"
-                value={search}
-                onFocus={() => setPickerOpen(true)}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPickerOpen(true);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setPickerOpen(false);
-                  if (event.key === "Enter" && matches[0]) {
-                    onSelectTicker(matches[0]);
-                    setSearch("");
-                    setPickerOpen(false);
-                  }
-                }}
-                placeholder="Search 100 stocks... ⌘K"
-                role="combobox"
-                aria-expanded={inputMatches}
-                aria-controls="hero-ticker-options"
-                aria-autocomplete="list"
-                autoComplete="off"
-              />
+              <div className="hero-search-capsule">
+                <Search className="hero-search-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                <input
+                  ref={inputRef}
+                  id="hero-ticker-search"
+                  value={search}
+                  onFocus={() => setPickerOpen(true)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPickerOpen(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setPickerOpen(false);
+                    if (event.key === "Enter" && matches[0]) {
+                      onSelectTicker(matches[0]);
+                      setSearch("");
+                      setPickerOpen(false);
+                    }
+                  }}
+                  placeholder="Search 100 stocks..."
+                  role="combobox"
+                  aria-expanded={inputMatches}
+                  aria-controls="hero-ticker-options"
+                  aria-autocomplete="list"
+                  autoComplete="off"
+                />
+                <kbd className="hero-search-shortcut"><span>⌘</span> K</kbd>
+              </div>
               {inputMatches && (
                 <div className="hero-ticker-menu liquid-glass-menu">
                   <div className="hero-ticker-menu-heading" aria-hidden="true">
