@@ -424,10 +424,16 @@ export function LiveHeroTerminal({
               >
                 <defs>
                   <linearGradient id="hero-chart-fill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" stopColor="var(--lime)" stopOpacity=".22" />
-                    <stop offset="1" stopColor="var(--lime)" stopOpacity="0" />
+                    <stop offset="0" stopColor="#10b981" stopOpacity=".2" />
+                    <stop offset=".55" stopColor="#10b981" stopOpacity=".06" />
+                    <stop offset="1" stopColor="#10b981" stopOpacity="0" />
                   </linearGradient>
+                  <radialGradient id="hero-chart-ambient">
+                    <stop offset="0" stopColor="#0b8f78" stopOpacity=".18" />
+                    <stop offset="1" stopColor="#0b8f78" stopOpacity="0" />
+                  </radialGradient>
                 </defs>
+                <rect width="1000" height="300" fill="url(#hero-chart-ambient)" />
                 {[0, 1, 2, 3].map((row) => (
                   <line
                     key={row}
@@ -438,17 +444,27 @@ export function LiveHeroTerminal({
                     className="hero-chart-gridline"
                   />
                 ))}
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((column) => (
+                  <line
+                    key={`column-${column}`}
+                    x1={column * 125}
+                    x2={column * 125}
+                    y1="10"
+                    y2="294"
+                    className="hero-chart-gridline hero-chart-gridline-vertical"
+                  />
+                ))}
                 {showVolume &&
                   points.map((point, index) => {
                     const barHeight = Math.max(1, (point.volume / volumeMax) * 48);
                     return (
                       <rect
                         key={`${point.time}-${index}`}
-                        x={candleX(index) - Math.max(1, 340 / points.length) / 2}
+                        x={candleX(index) - Math.max(1.5, (1000 / points.length) * 0.68) / 2}
                         y={291 - barHeight}
-                        width={Math.max(1, 340 / points.length)}
+                        width={Math.max(1.5, (1000 / points.length) * 0.68)}
                         height={barHeight}
-                        className="hero-volume-bar"
+                        className={`hero-volume-bar ${point.close >= point.open ? "up" : "down"}`}
                       />
                     );
                   })}
@@ -473,9 +489,9 @@ export function LiveHeroTerminal({
                       >
                         <line x1={x} x2={x} y1={candleY(point.high)} y2={candleY(point.low)} />
                         <rect
-                          x={x - Math.max(1, 300 / points.length) / 2}
+                          x={x - Math.max(2, (1000 / points.length) * 0.62) / 2}
                           y={bodyTop}
-                          width={Math.max(1, 300 / points.length)}
+                          width={Math.max(2, (1000 / points.length) * 0.62)}
                           height={bodyHeight}
                         />
                       </g>
