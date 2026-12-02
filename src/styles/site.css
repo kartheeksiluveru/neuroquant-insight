@@ -2936,3 +2936,52 @@ button { color: inherit; cursor: pointer; }
 @media (max-width: 740px) {
   .hero-search-capsule { width: min(100%, 330px); height: 44px; }
 }
+
+/* NeuroQuant emblem: the mark moves; the wordmark stays crisp and still. */
+.brand-symbol { display: grid; flex: 0 0 auto; width: 44px; height: 44px; place-items: center; }
+.brand-symbol > svg { width: 100%; height: 100%; overflow: visible; }
+.brand:hover .brand-symbol { filter: drop-shadow(0 0 10px rgba(204,255,0,.28)); transform: translateY(-1px); }
+.brand-symbol { transition: filter .25s ease, transform .25s ease; }
+.nq-mark-ring { transform-box: view-box; transform-origin: 50% 50%; }
+.nq-mark-ring-base {
+  stroke: #ccff00;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 34 10;
+  opacity: .92;
+  filter: drop-shadow(0 0 3px rgba(204,255,0,.45));
+  animation: nq-mark-orbit 32s linear infinite;
+}
+.nq-mark-ring-orbit {
+  stroke: rgba(230,240,235,.62);
+  stroke-width: 1.5;
+  stroke-dasharray: 31 13;
+  opacity: .65;
+  animation: nq-mark-orbit 46s linear infinite reverse;
+}
+.nq-mark-cube, .nq-mark-cube-inner {
+  stroke: rgba(226,238,232,.78);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nq-mark-cube { fill: rgba(255,255,255,.035); }
+.nq-mark-cube-inner { opacity: .52; }
+.nq-mark-bars { fill: none; stroke: #ccff00; stroke-width: 3.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(204,255,0,.55)); animation: nq-bars-breathe 2.8s ease-in-out infinite; }
+.nq-mark-trend, .nq-mark-arrow { stroke: #ccff00; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(204,255,0,.62)); }
+.nq-mark-trend { stroke-dasharray: 76; animation: nq-trend-sweep 3.8s ease-in-out infinite; }
+.nq-mark-arrow { fill: rgba(204,255,0,.16); }
+.nq-mark-node { fill: #0c0c0c; stroke: rgba(235,245,238,.9); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: nq-node-pulse 3.2s ease-in-out infinite; }
+.nq-mark-node:nth-of-type(4) { animation-delay: .35s; }
+.nq-mark-node:nth-of-type(5) { animation-delay: .7s; }
+.hero-kicker-mark { display: inline-block; flex: 0 0 auto; width: 20px; height: 20px; margin-right: 8px; vertical-align: middle; }
+.live-kicker { display: inline-flex; align-items: center; gap: 8px; }
+.live-kicker .hero-kicker-mark { margin-right: 0; }
+@keyframes nq-mark-orbit { to { transform: rotate(360deg); } }
+@keyframes nq-bars-breathe { 0%,100% { opacity: .78; } 50% { opacity: 1; } }
+@keyframes nq-trend-sweep { 0%,12% { stroke-dashoffset: 76; opacity: .58; } 55%,100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes nq-node-pulse { 0%,100% { transform: scale(.86); opacity: .62; } 50% { transform: scale(1.22); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .nq-mark-ring-base, .nq-mark-ring-orbit, .nq-mark-bars, .nq-mark-trend, .nq-mark-node { animation: none; }
+  .brand:hover .brand-symbol { transform: none; }
+}
