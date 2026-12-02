@@ -867,7 +867,7 @@ function FundamentalsDialog({
               ? "YAHOO FINANCE · CACHED 24H"
               : "DEMO FALLBACK · INDICATIVE ONLY"}
           </span>
-          {data?.updated_at && <small>Updated {new Date(data.updated_at).toLocaleString()}</small>}
+          {data?.updated_at && (\n            <small>Updated {new Date(data.updated_at).toLocaleString()}</small>\n          )}
         </div>
         {fundamentals.isLoading ? (
           <div className="fundamentals-loading" role="status">
@@ -880,7 +880,7 @@ function FundamentalsDialog({
         ) : (
           <div className="fundamentals-grid">
             {fields.map(([label, value]) => (
-              <div key={label}>
+              <div className="fundamentals-field" key={label}>
                 <span>{label}</span>
                 <strong>{value}</strong>
               </div>
