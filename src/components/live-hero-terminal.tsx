@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { formatEasternTime } from "@/lib/format-time";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
@@ -205,7 +206,8 @@ export function LiveHeroTerminal({
       <div className="hero-live-heading">
         <div>
           <span className="live-kicker">
-            <i /> NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE
+            <NeuroQuantMark className="hero-kicker-mark" />
+            <span>NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE</span>
           </span>
           <h1 id="hero-live-title">
             Read the market
