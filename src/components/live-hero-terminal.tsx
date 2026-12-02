@@ -867,7 +867,9 @@ function FundamentalsDialog({
               ? "YAHOO FINANCE · CACHED 24H"
               : "DEMO FALLBACK · INDICATIVE ONLY"}
           </span>
-          {data?.updated_at && (\n            <small>Updated {new Date(data.updated_at).toLocaleString()}</small>\n          )}
+          {data?.updated_at && (
+            <small>Updated {new Date(data.updated_at).toLocaleString()}</small>
+          )}
         </div>
         {fundamentals.isLoading ? (
           <div className="fundamentals-loading" role="status">
