@@ -100,7 +100,7 @@ export function LiveHeroTerminal({
   const [range, setRange] = useState<HeroRange>("1d");
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [chartType, setChartType] = useState<"line" | "candles">("line");
+  const [chartType, setChartType] = useState<"line" | "candles">("candles");
   const [showVolume, setShowVolume] = useState(true);
   const [show50, setShow50] = useState(false);
   const [show200, setShow200] = useState(false);
