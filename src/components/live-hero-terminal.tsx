@@ -95,7 +95,6 @@ export function LiveHeroTerminal({
   telemetry,
   paused,
 }: Props) {
-  const [mounted, setMounted] = useState(false);
   const [range, setRange] = useState<HeroRange>("1d");
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -123,10 +122,6 @@ export function LiveHeroTerminal({
     staleTime: 30_000,
     retry: 1,
   });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -320,16 +315,6 @@ export function LiveHeroTerminal({
                 {quote
                   ? `${currency.format(quote.bid)} / ${currency.format(quote.ask)}`
                   : "Awaiting quote"}
-              </strong>
-              <span>UPDATED</span>
-              <strong>
-                {mounted && quote
-                  ? new Date(quote.updated_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })
-                  : "—"}
               </strong>
             </div>
           </div>
