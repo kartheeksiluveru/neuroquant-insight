@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import capturedCSS from "../styles/site.css?raw";
 import { NewsWire } from "@/components/news-wire";
+import { LiveMarketConsole } from "@/components/live-market-console";
 import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
@@ -64,7 +65,7 @@ function Index() {
           </nav>
           <div className={"\x74op-actions items-center"}>
             <span className="core-status whitespace-nowrap"><i /> ASI CORE: ONLINE</span>
-            <button className="nav-cta search-cta gap-[9px] place-items-center" aria-label="Search assets">
+            <button className="nav-cta search-cta gap-[9px] place-items-center" aria-label="Search assets" onClick={() => document.getElementById("hero-ticker-search")?.focus()}>
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m21 21-4.34-4.34" />
                 <circle cx="11" cy="11" r="8" />
@@ -85,7 +86,7 @@ function Index() {
             </button>
           </div>
         </header>
-        <section className="hero terminal-hero items-center" id="home">
+        <section hidden className="legacy-static hero terminal-hero items-center" id="legacy-home">
           <div className="terminal-intro items-end gap-[25px] justify-between">
             <div>
               <div className="eyebrow items-center gap-[9px]"><span className="live-dot" /> NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE</div>
@@ -460,13 +461,13 @@ function Index() {
                 <div className="ticker-list flex-col">
                   <div className="ticker-item items-center">
                     <time>14:32:08</time>
-                    <strong className="lime">IONQ</strong>
+                    <strong className="lime">NVDA</strong>
                     <span>4.8σ move · 0 public catalysts</span>
                     <span className="ticker-sep">↗</span>
                   </div>
                   <div className="ticker-item items-center">
                     <time>14:31:42</time>
-                    <strong className="green">RKLB</strong>
+                    <strong className="green">TSLA</strong>
                     <span>$1.8M OTM call sweep detected</span>
                     <span className="ticker-sep">↗</span>
                   </div>
@@ -482,7 +483,7 @@ function Index() {
             <ImportedAsideLiveTelemetry />
           </div>
         </section>
-        <div className="market-strip items-center">
+        <div hidden className="legacy-static market-strip items-center">
           <div>
             <span className="market-label">MARKET REGIME</span>
             <b><span className="live-dot" /> Bullish liquidity</b>
@@ -502,10 +503,13 @@ function Index() {
           </div>
           <div className="market-asof mono [@media(max-width:740px)]:[grid-column:span_2]">NYSE · NASDAQ <span /> 14:32:08 ET</div>
           </div>
+        <LiveMarketConsole />
         <NewsWire initialData={news} />
-        <ImportedSectionVolatilityPatternInvariance />
-        <ImportedSectionEverySignalHasaReason />
-        <ImportedSectionYourRadar />
+        <div hidden>
+          <ImportedSectionVolatilityPatternInvariance />
+          <ImportedSectionEverySignalHasaReason />
+          <ImportedSectionYourRadar />
+        </div>
         <footer className="footer [overflow:hidden]">
           <div className="footer-cta items-center justify-between [z-index:1]">
             <div>
@@ -601,7 +605,7 @@ function ImportedAsideLiveTelemetry() {
       <div className="telemetry-alert items-center gap-[8px]">
         <span className="alert-mark lime place-items-center">I</span>
         <div>
-          <b>IONQ · RESIDUAL VOLATILITY</b>
+          <b>NVDA · RESIDUAL VOLATILITY</b>
           <small>4.8σ move · 0 public catalysts</small>
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -612,7 +616,7 @@ function ImportedAsideLiveTelemetry() {
       <div className="telemetry-alert items-center gap-[8px]">
         <span className="alert-mark green place-items-center">R</span>
         <div>
-          <b>RKLB · OPTIONS IMBALANCE</b>
+          <b>TSLA · OPTIONS IMBALANCE</b>
           <small>$1.8M OTM call sweep detected</small>
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -732,7 +736,7 @@ function ImportedSectionVolatilityPatternInvariance() {
             <button className={"leader-row \x72ow-selected items-center gap-[5px] grid-cols-[19px_1fr_0.86fr_0.8fr_0.57fr]"}>
               <span className="rank">01</span>
               <span className="asset-name flex-col gap-[4px]">
-                <b>IONQ</b>
+                <b>NVDA</b>
                 <small>Technology</small>
               </span>
               <span className="flow-cell items-center gap-[5px]">
@@ -747,7 +751,7 @@ function ImportedSectionVolatilityPatternInvariance() {
             <button className="leader-row items-center gap-[5px] grid-cols-[19px_1fr_0.86fr_0.8fr_0.57fr]">
               <span className="rank">02</span>
               <span className="asset-name flex-col gap-[4px]">
-                <b>RKLB</b>
+                <b>TSLA</b>
                 <small>Industrials</small>
               </span>
               <span className="flow-cell items-center gap-[5px]">
@@ -762,7 +766,7 @@ function ImportedSectionVolatilityPatternInvariance() {
             <button className="leader-row items-center gap-[5px] grid-cols-[19px_1fr_0.86fr_0.8fr_0.57fr]">
               <span className="rank">03</span>
               <span className="asset-name flex-col gap-[4px]">
-                <b>SOUN</b>
+                <b>PLTR</b>
                 <small>Technology</small>
               </span>
               <span className="flow-cell items-center gap-[5px]">
@@ -777,7 +781,7 @@ function ImportedSectionVolatilityPatternInvariance() {
             <button className="leader-row items-center gap-[5px] grid-cols-[19px_1fr_0.86fr_0.8fr_0.57fr]">
               <span className="rank">04</span>
               <span className="asset-name flex-col gap-[4px]">
-                <b>APP</b>
+                <b>AAPL</b>
                 <small>Communication</small>
               </span>
               <span className="flow-cell items-center gap-[5px]">
@@ -804,7 +808,7 @@ function ImportedSectionVolatilityPatternInvariance() {
           <h2>The quiet&lt;br/&gt;accumulation.</h2>
           <div className="anomaly-stock items-center justify-between">
             <div>
-              <b>IONQ</b>
+              <b>NVDA</b>
               <span>IonQ, Inc. · Technology</span>
             </div>
             <b>ε 4.8σ</b>
@@ -1070,9 +1074,9 @@ function ImportedSectionYourRadar() {
           </label>
           <div className="watch-list flex-col">
             <div className="watch-item items-center gap-[8px] grid-cols-[20px_1fr_80px_75px]">
-              <button className="pin-btn pinned" aria-label="Remove IONQ from watchlist">◆</button>
+              <button className="pin-btn pinned" aria-label="Remove NVDA from watchlist">◆</button>
               <button className="watch-asset flex-col gap-[4px]">
-                <b>IONQ</b>
+                <b>NVDA</b>
                 <small>IonQ, Inc.</small>
               </button>
               <svg className="sparkline [z-index:1]" viewBox="0 0 132 62" preserveAspectRatio="none" aria-hidden="true">
@@ -1088,9 +1092,9 @@ function ImportedSectionYourRadar() {
               <b className="watch-price">$42.92<small>+8.42%</small></b>
             </div>
             <div className="watch-item items-center gap-[8px] grid-cols-[20px_1fr_80px_75px]">
-              <button className="pin-btn pinned" aria-label="Remove RKLB from watchlist">◆</button>
+              <button className="pin-btn pinned" aria-label="Remove TSLA from watchlist">◆</button>
               <button className="watch-asset flex-col gap-[4px]">
-                <b>RKLB</b>
+                <b>TSLA</b>
                 <small>Rocket Lab USA</small>
               </button>
               <svg className="sparkline [z-index:1]" viewBox="0 0 132 62" preserveAspectRatio="none" aria-hidden="true">
@@ -1106,9 +1110,9 @@ function ImportedSectionYourRadar() {
               <b className="watch-price">$28.14<small>+5.16%</small></b>
             </div>
             <div className="watch-item items-center gap-[8px] grid-cols-[20px_1fr_80px_75px]">
-              <button className="pin-btn" aria-label="Add SOUN to watchlist">◇</button>
+              <button className="pin-btn" aria-label="Add PLTR to watchlist">◇</button>
               <button className="watch-asset flex-col gap-[4px]">
-                <b>SOUN</b>
+                <b>PLTR</b>
                 <small>SoundHound AI</small>
               </button>
               <svg className="sparkline [z-index:1]" viewBox="0 0 132 62" preserveAspectRatio="none" aria-hidden="true">
@@ -1124,9 +1128,9 @@ function ImportedSectionYourRadar() {
               <b className="watch-price">$11.72<small>+3.64%</small></b>
             </div>
             <div className="watch-item items-center gap-[8px] grid-cols-[20px_1fr_80px_75px]">
-              <button className="pin-btn" aria-label="Add APP to watchlist">◇</button>
+              <button className="pin-btn" aria-label="Add AAPL to watchlist">◇</button>
               <button className="watch-asset flex-col gap-[4px]">
-                <b>APP</b>
+                <b>AAPL</b>
                 <small>AppLovin Corp.</small>
               </button>
               <svg className="sparkline [z-index:1]" viewBox="0 0 132 62" preserveAspectRatio="none" aria-hidden="true">
@@ -1210,7 +1214,7 @@ function ImportedSectionYourRadar() {
         <div className="detail-title items-center justify-between">
           <div>
             <span className="card-index">ASSET DEEP DIVE / SELECTED</span>
-            <h2>IONQ <span>· IonQ, Inc.</span></h2>
+            <h2>NVDA <span>· IonQ, Inc.</span></h2>
           </div>
           <span className="detail-live"><i /> LIVE SCORING</span>
         </div>

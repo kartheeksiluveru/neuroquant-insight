@@ -1,0 +1,1047 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { LiveHeroTerminal } from "@/components/live-hero-terminal";
+import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
+import type { LiveQuote, StockCycleMetric } from "@/lib/market";
+import { useNeuroQuantLive } from "@/hooks/useNeuroQuantLive";
+
+type RangeKey = "1mo" | "6mo" | "1y" | "3y" | "5y" | "10y" | "max";
+type HistoryPoint = {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+type HistoryResponse = {
+  ticker: UniverseTicker;
+  range: RangeKey;
+  points: HistoryPoint[];
+  source: "yahoo" | "simulated";
+  updated_at: string;
+};
+type FilterKey = "all" | "pinned" | "zero-news" | "high-ifs" | "gainers" | "losers" | "alerts";
+type Thresholds = { ve: number; ifs: number };
+
+const ranges: { key: RangeKey; label: string }[] = [
+  { key: "1mo", label: "1M" },
+  { key: "6mo", label: "6M" },
+  { key: "1y", label: "1Y" },
+  { key: "3y", label: "3Y" },
+  { key: "5y", label: "5Y" },
+  { key: "10y", label: "10Y" },
+  { key: "max", label: "MAX" },
+];
+const initialWatchlist: UniverseTicker[] = ["AAPL", "NVDA", "MSFT"];
+const DEFAULT_THRESHOLDS: Thresholds = { ve: 3, ifs: 75 };
+const WATCHLIST_KEY = "neuroquant.watchlist.v1";
+const THRESHOLDS_KEY = "neuroquant.thresholds.v1";
+const money = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
+const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+function validTicker(value: unknown): value is UniverseTicker {
+  return (
+    typeof value === "string" && (NEUROQUANT_100_UNIVERSE as readonly string[]).includes(value)
+  );
+}
+
+function quotePath(quote: LiveQuote) {
+  const values = quote.spark.length > 1 ? quote.spark : [quote.prev_close, quote.price];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const spread = max - min || Math.max(0.01, max * 0.005);
+  return values
+    .map(
+      (value, index) =>
+        `${(index / (values.length - 1)) * 1000},${170 - ((value - min) / spread) * 145}`,
+    )
+    .join(" ");
+}
+
+function historyPath(points: HistoryPoint[]) {
+  const values = points.map((point) => point.close).filter(Number.isFinite);
+  if (values.length < 2) return "";
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const spread = max - min || Math.max(0.01, max * 0.005);
+  return values
+    .map(
+      (value, index) =>
+        `${(index / (values.length - 1)) * 1000},${170 - ((value - min) / spread) * 145}`,
+    )
+    .join(" ");
+}
+
+function MetricValue({ metric, thresholds }: { metric: StockCycleMetric; thresholds: Thresholds }) {
+  const active = metric.v_e >= thresholds.ve;
+  return (
+    <span className={`terminal-metric ${active ? "is-alert" : ""}`}>
+      {number.format(metric.v_e)}σ
+    </span>
+  );
+}
+
+function PriceCell({ quote }: { quote: LiveQuote | undefined }) {
+  const previousPrice = useRef<number | undefined>(undefined);
+  const [flash, setFlash] = useState<"up" | "down" | "">("");
+  const currentPrice = quote?.price;
+
+  useEffect(() => {
+    if (currentPrice === undefined) return;
+    const previous = previousPrice.current;
+    previousPrice.current = currentPrice;
+    if (previous === undefined || previous === currentPrice) return;
+    setFlash(currentPrice > previous ? "up" : "down");
+    const timeout = window.setTimeout(() => setFlash(""), 800);
+    return () => window.clearTimeout(timeout);
+  }, [currentPrice]);
+
+  return (
+    <td className={`price-cell ${flash ? `tick-${flash}` : ""}`}>
+      {quote ? money.format(quote.price) : "—"}
+      <small className={quote && quote.change_pct >= 0 ? "positive-cell" : "negative-cell"}>
+        {quote ? `${quote.change_pct >= 0 ? "+" : ""}${number.format(quote.change_pct)}% DAY` : "—"}
+      </small>
+    </td>
+  );
+}
+
+export function LiveMarketConsole() {
+  const [paused, setPaused] = useState(false);
+  const { prices, telemetry, pricesError, telemetryError, refresh } = useNeuroQuantLive(paused);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [watchlist, setWatchlist] = useState<UniverseTicker[]>(initialWatchlist);
+  const [thresholds, setThresholds] = useState<Thresholds>(DEFAULT_THRESHOLDS);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [selected, setSelected] = useState<UniverseTicker | null>(null);
+  const [activeTicker, setActiveTicker] = useState<UniverseTicker>("AAPL");
+  const [range, setRange] = useState<RangeKey>("1mo");
+  const [scanMessage, setScanMessage] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [secondsToCycle, setSecondsToCycle] = useState(600);
+  const chartTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        document.querySelector<HTMLInputElement>(".console-search input")?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleSearchShortcut);
+    return () => window.removeEventListener("keydown", handleSearchShortcut);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedWatchlist: unknown = JSON.parse(
+        window.localStorage.getItem(WATCHLIST_KEY) ?? "null",
+      );
+      const savedThresholds: unknown = JSON.parse(
+        window.localStorage.getItem(THRESHOLDS_KEY) ?? "null",
+      );
+      if (Array.isArray(savedWatchlist)) {
+        const safeList = savedWatchlist.filter(validTicker);
+        if (safeList.length) setWatchlist([...new Set(safeList)]);
+      }
+      if (savedThresholds && typeof savedThresholds === "object") {
+        const value = savedThresholds as Partial<Thresholds>;
+        setThresholds({
+          ve:
+            typeof value.ve === "number"
+              ? Math.min(6, Math.max(1, value.ve))
+              : DEFAULT_THRESHOLDS.ve,
+          ifs:
+            typeof value.ifs === "number"
+              ? Math.min(98, Math.max(50, value.ifs))
+              : DEFAULT_THRESHOLDS.ifs,
+        });
+      }
+    } catch {
+      // Invalid or unavailable browser storage leaves the defaults in place.
+    }
+    setPreferencesReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
+    try {
+      window.localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist));
+      window.localStorage.setItem(THRESHOLDS_KEY, JSON.stringify(thresholds));
+    } catch {
+      // Storage can be unavailable in private browsing; the current session remains usable.
+    }
+  }, [preferencesReady, watchlist, thresholds]);
+
+  useEffect(() => {
+    if (!telemetry?.next_cycle_at) return;
+    const update = () =>
+      setSecondsToCycle(
+        Math.max(0, Math.ceil((Date.parse(telemetry.next_cycle_at) - Date.now()) / 1000)),
+      );
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [telemetry?.next_cycle_at]);
+
+  const quoteByTicker = useMemo(
+    () => new Map((prices?.quotes ?? []).map((quote) => [quote.ticker, quote])),
+    [prices?.quotes],
+  );
+  const metricByTicker = useMemo(
+    () => new Map((telemetry?.stocks ?? []).map((metric) => [metric.ticker, metric])),
+    [telemetry?.stocks],
+  );
+  const rows = useMemo(() => {
+    const normalized = search.trim().toLowerCase();
+    return NEUROQUANT_100_UNIVERSE.map((ticker) => ({
+      ticker,
+      quote: quoteByTicker.get(ticker),
+      name: TICKER_NAMES[ticker],
+    }))
+      .filter(
+        (row) =>
+          !normalized ||
+          row.ticker.toLowerCase().includes(normalized) ||
+          row.name.toLowerCase().includes(normalized),
+      )
+      .filter(({ ticker, quote }) => {
+        const metric = metricByTicker.get(ticker);
+        if (filter === "pinned") return watchlist.includes(ticker);
+        if (filter === "zero-news") return Boolean(metric?.zero_news_anomaly);
+        if (filter === "high-ifs") return (metric?.ifs ?? 0) >= thresholds.ifs;
+        if (filter === "gainers") return (quote?.change_pct ?? 0) > 0;
+        if (filter === "losers") return (quote?.change_pct ?? 0) < 0;
+        if (filter === "alerts") {
+          return Boolean(
+            metric?.zero_news_anomaly &&
+            (metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs),
+          );
+        }
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          Number(watchlist.includes(b.ticker)) - Number(watchlist.includes(a.ticker)) ||
+          a.ticker.localeCompare(b.ticker),
+      );
+  }, [filter, metricByTicker, quoteByTicker, search, thresholds, watchlist]);
+
+  const activeAlerts = (telemetry?.stocks ?? []).filter(
+    (metric) =>
+      metric.zero_news_anomaly && (metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs),
+  ).length;
+  const currentTime = prices?.updated_at
+    ? new Date(prices.updated_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "—";
+
+  const runCycle = async () => {
+    setScanBusy(true);
+    setScanMessage("");
+    try {
+      const response = await fetch("/api/cycle/10m", {
+        method: "POST",
+        headers: { "x-nq-manual-run": "true" },
+      });
+      const data = (await response.json()) as {
+        status?: string;
+        stocks_scanned?: number;
+        duration_ms?: number;
+        coverage_complete?: boolean;
+        error?: string;
+      };
+      if (!response.ok && response.status !== 409)
+        throw new Error(data.error ?? "The scan could not start.");
+      setScanMessage(
+        response.status === 409
+          ? "A cycle is already running."
+          : `Cycle ${data.coverage_complete ? "complete" : "partial"} · ${data.stocks_scanned ?? 0}/100 stocks · ${((data.duration_ms ?? 0) / 1000).toFixed(1)}s`,
+      );
+      await refresh();
+    } catch (error) {
+      setScanMessage(error instanceof Error ? error.message : "The scan could not start.");
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const toggleWatch = (ticker: UniverseTicker) =>
+    setWatchlist((current) =>
+      current.includes(ticker) ? current.filter((item) => item !== ticker) : [...current, ticker],
+    );
+
+  const activeTickerMetric = metricByTicker.get(activeTicker);
+  const activeTickerQuote = quoteByTicker.get(activeTicker);
+  const momentum = activeTickerQuote?.change_pct ?? null;
+  const latestHeadline = activeTickerMetric?.latest_headlines[0];
+  const regime = useMemo(() => {
+    if (!telemetry?.stocks.length) return null;
+    const average = (key: "bull" | "neutral" | "bear") =>
+      telemetry.stocks.reduce((sum, stock) => sum + stock.boardroom_prob[key], 0) /
+      telemetry.stocks.length;
+    const bull = Math.round(average("bull"));
+    const bear = Math.round(average("bear"));
+    return { bull, bear, neutral: Math.max(0, 100 - bull - bear) };
+  }, [telemetry]);
+  const closeChart = () => {
+    setSelected(null);
+    window.requestAnimationFrame(() => chartTriggerRef.current?.focus());
+  };
+
+  return (
+    <>
+      <LiveHeroTerminal
+        ticker={activeTicker}
+        onSelectTicker={setActiveTicker}
+        paused={paused}
+        prices={prices}
+        telemetry={telemetry}
+        onOpenChart={(trigger) => {
+          chartTriggerRef.current = trigger;
+          setSelected(activeTicker);
+          setRange("1mo");
+        }}
+      />
+      <section className="live-console" id="watchlist" aria-labelledby="live-console-title">
+        <div className="live-console-head">
+          <div>
+            <span className="card-index">02 — LIVE WATCHLIST</span>
+            <h2 id="live-console-title">Live Watchlist.</h2>
+            <p className="live-subtitle">
+              All 100 covered equities, filterable by alerts, pins, price action, and cycle signals.
+            </p>
+          </div>
+          <div className="live-head-status">
+            <span className="universe-live-status">
+              <i /> 100 / 100 UNIVERSE • LIVE PRICE LOOP
+            </span>
+            <span className={`market-status ${prices?.market_open ? "market-open" : ""}`}>
+              <i /> {prices?.market_status ?? "CONNECTING"}
+            </span>
+            <span className="source-label">
+              {prices?.source === "simulated"
+                ? "DEMO · SIMULATED"
+                : prices?.source === "mixed"
+                  ? "PARTIAL · YAHOO"
+                  : prices?.source === "yahoo"
+                    ? "LIVE · YAHOO"
+                    : "CONNECTING"}
+            </span>
+          </div>
+        </div>
+
+        <div className="live-stats" aria-label="Market summary">
+          <div>
+            <span>UNIVERSE</span>
+            <strong>{NEUROQUANT_100_UNIVERSE.length}</strong>
+            <small>covered equities</small>
+          </div>
+          <div>
+            <span>ACTIVE ALERTS</span>
+            <strong>{telemetry ? String(activeAlerts).padStart(2, "0") : "—"}</strong>
+            <small>{telemetry ? "current thresholds" : "awaiting cycle"}</small>
+          </div>
+          <div>
+            <span>LAST PRICE UPDATE</span>
+            <strong className="live-stat-time">{currentTime}</strong>
+            <small>{prices?.source === "simulated" ? "fallback snapshot" : "quote feed"}</small>
+          </div>
+          <div>
+            <span>NEXT CYCLE</span>
+            <strong>
+              {telemetry
+                ? `${Math.floor(secondsToCycle / 60)
+                    .toString()
+                    .padStart(2, "0")}:${(secondsToCycle % 60).toString().padStart(2, "0")}`
+                : "—:—"}
+            </strong>
+            <small>
+              {telemetry ? `${telemetry.stocks_scanned} stocks scanned` : "awaiting cycle"}
+            </small>
+          </div>
+        </div>
+
+        <div className="console-toolbar">
+          <label className="console-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search ticker or company"
+              aria-label="Search the 100-stock universe"
+            />
+            <kbd>⌘ K</kbd>
+          </label>
+          <div className="console-filters" aria-label="Filter universe">
+            {(
+              ["all", "pinned", "zero-news", "high-ifs", "gainers", "losers", "alerts"] as const
+            ).map((key) => (
+              <button
+                key={key}
+                className={filter === key ? "active" : ""}
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+              >
+                {key === "all"
+                  ? "ALL 100"
+                  : key === "pinned"
+                    ? "PINNED"
+                    : key === "zero-news"
+                      ? "ZERO NEWS"
+                      : key === "high-ifs"
+                        ? "HIGH IFS"
+                        : key === "gainers"
+                          ? "GAINERS"
+                          : key === "losers"
+                            ? "LOSERS"
+                            : "ALERTS"}
+              </button>
+            ))}
+          </div>
+          <button
+            className="console-action"
+            onClick={() => void refresh()}
+            aria-label="Refresh live quotes"
+            title="Refresh quotes"
+          >
+            <span aria-hidden="true">↻</span>
+            <span className="refresh-label">Refresh</span>
+          </button>
+        </div>
+
+        <div className="console-grid">
+          <div className="universe-panel">
+            <div className="universe-panel-top">
+              <div>
+                <span className="card-index">COVERAGE / 01</span>
+                <h3>Universe monitor</h3>
+              </div>
+              <span className="coverage-count">
+                {rows.length} <small>RESULTS</small>
+              </span>
+            </div>
+            {(pricesError || telemetryError) && (
+              <p className="feed-notice" role="status">
+                {pricesError
+                  ? "Price feed is temporarily unavailable; showing the labeled demo snapshot."
+                  : "Cycle telemetry is temporarily unavailable."}
+              </p>
+            )}
+            {prices?.source === "simulated" && (
+              <p className="feed-notice" role="status">
+                Demo snapshot — not live quotes. Cycle signals are unavailable until real feeds
+                respond.
+              </p>
+            )}
+            <div className="universe-table-wrap">
+              <table className="universe-table">
+                <thead>
+                  <tr>
+                    <th scope="col">PIN</th>
+                    <th scope="col">ASSET</th>
+                    <th scope="col">LIVE PRICE</th>
+                    <th scope="col">10M Δ% · Z / Vₑ</th>
+                    <th scope="col">IFS · NEWS</th>
+                    <th scope="col">TRACE · CHART</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ ticker, quote, name }) => {
+                    const metric = metricByTicker.get(ticker);
+                    const isWatched = watchlist.includes(ticker);
+                    const hasAlert = Boolean(
+                      metric?.zero_news_anomaly &&
+                      (metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs),
+                    );
+
+                    return (
+                      <tr
+                        key={ticker}
+                        className={`${isWatched ? "is-watched" : ""} ${hasAlert ? "is-alert" : ""}`}
+                      >
+                        <td className="pin-column">
+                          <button
+                            className="watch-toggle"
+                            onClick={() => toggleWatch(ticker)}
+                            aria-label={`${isWatched ? "Unpin" : "Pin"} ${ticker}`}
+                            aria-pressed={isWatched}
+                          >
+                            {isWatched ? "◆" : "◇"}
+                          </button>
+                        </td>
+                        <td>
+                          <button className="asset-cell" onClick={() => setActiveTicker(ticker)}>
+                            <strong>{ticker}</strong>
+                            <small>{name}</small>
+                          </button>
+                        </td>
+                        <PriceCell quote={quote} />
+                        <td
+                          className={
+                            metric && metric.delta_price_pct >= 0
+                              ? "positive-cell delta-cell"
+                              : "negative-cell delta-cell"
+                          }
+                        >
+                          {metric ? (
+                            <>
+                              <strong>
+                                {metric.delta_price_pct >= 0 ? "+" : ""}
+                                {number.format(metric.delta_price_pct)}%
+                              </strong>
+                              <small>
+                                Z {number.format(metric.sigma)} · Vₑ {number.format(metric.v_e)}
+                              </small>
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="ifs-cell">
+                          {metric ? (
+                            <>
+                              <strong>{(metric.ifs / 100).toFixed(2)}</strong>
+                              <small className={metric.zero_news_anomaly ? "nq-anomaly" : ""}>
+                                {metric.zero_news_anomaly
+                                  ? "0 NEWS · ANOMALY"
+                                  : `${metric.news_count_10m} NEWS · ${metric.channel_consensus} PLUGINS`}
+                              </small>
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="mini-spark-cell">
+                          {quote ? (
+                            <svg
+                              viewBox="0 0 1000 180"
+                              role="img"
+                              aria-label={`${ticker} intraday price trend`}
+                            >
+                              <polyline
+                                points={quotePath(quote)}
+                                className={quote.change_pct >= 0 ? "spark-up" : "spark-down"}
+                              />
+                            </svg>
+                          ) : (
+                            <span>—</span>
+                          )}
+                          <button
+                            className="view-chart"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setActiveTicker(ticker);
+                              chartTriggerRef.current = event.currentTarget;
+                              setSelected(ticker);
+                              setRange("1mo");
+                            }}
+                          >
+                            View Chart
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {rows.length === 0 && (
+                <div className="universe-empty">
+                  No matching stocks. Try a different ticker or filter.
+                </div>
+              )}
+            </div>
+            <div className="universe-foot">
+              <span>Prices refresh every 5 seconds while this tab is active.</span>
+              <span>{watchlist.length} saved to your radar</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        className="live-console threshold-studio"
+        id="threshold-studio"
+        aria-labelledby="threshold-studio-title"
+      >
+        <div className="live-console-head">
+          <div>
+            <span className="card-index">03 — THRESHOLD STUDIO</span>
+            <h2 id="threshold-studio-title">Threshold Studio.</h2>
+            <p className="live-subtitle">
+              Calibrate signal thresholds and inspect the selected asset across five evaluation
+              layers.
+            </p>
+          </div>
+          <span className="saved-indicator">
+            <i /> AUTO-SAVED • ASI CALIBRATION
+          </span>
+        </div>
+        <div className="studio-grid">
+          <aside className="signal-panel" aria-labelledby="signal-title">
+            <div className="universe-panel-top">
+              <div>
+                <span className="card-index">SECTION 02 / THRESHOLD STUDIO</span>
+                <h3 id="signal-title">Signal thresholds</h3>
+              </div>
+              <span className="saved-indicator">
+                <i /> SAVED
+              </span>
+            </div>
+            <p className="signal-intro">
+              Tune the alert sensitivity. Settings are saved in this browser.
+            </p>
+            <label className="threshold-control">
+              <span>
+                <b>Volatility expectancy</b>
+                <strong>{thresholds.ve.toFixed(1)}σ</strong>
+              </span>
+              <input
+                type="range"
+                min="1"
+                max="6"
+                step="0.1"
+                value={thresholds.ve}
+                onChange={(event) =>
+                  setThresholds((value) => ({ ...value, ve: Number(event.target.value) }))
+                }
+                aria-label="Volatility expectancy threshold"
+              />
+              <small>
+                <span>MORE SIGNALS</span>
+                <span>HIGHER CONVICTION</span>
+              </small>
+            </label>
+            <label className="threshold-control">
+              <span>
+                <b>Informed flow score</b>
+                <strong>{(thresholds.ifs / 100).toFixed(2)}</strong>
+              </span>
+              <input
+                type="range"
+                min="50"
+                max="98"
+                step="1"
+                value={thresholds.ifs}
+                onChange={(event) =>
+                  setThresholds((value) => ({ ...value, ifs: Number(event.target.value) }))
+                }
+                aria-label="Informed flow score threshold"
+              />
+              <small>
+                <span>WIDER NET</span>
+                <span>HIGHER CONVICTION</span>
+              </small>
+            </label>
+            <div className="threshold-summary">
+              <span className="threshold-summary-count">
+                {String(activeAlerts).padStart(2, "0")}
+              </span>
+              <span>stocks currently meet either threshold</span>
+            </div>
+            <p className="threshold-rule-summary">
+              Alert when Vₑ ≥ {thresholds.ve.toFixed(2)}σ or IFS ≥{" "}
+              {(thresholds.ifs / 100).toFixed(2)} with no verified public catalyst.
+            </p>
+          </aside>
+          <aside className="signal-panel stream-cycle-panel" aria-labelledby="cycle-panel-title">
+            <div className="universe-panel-top">
+              <div>
+                <span className="card-index">STREAM CONTROL / 10 MINUTE CYCLE</span>
+                <h3 id="cycle-panel-title">Live cycle</h3>
+              </div>
+              <span className="cycle-countdown">
+                {telemetry
+                  ? `${Math.floor(secondsToCycle / 60)
+                      .toString()
+                      .padStart(2, "0")}:${(secondsToCycle % 60).toString().padStart(2, "0")}`
+                  : "—:—"}
+              </span>
+            </div>
+            <div className="cycle-meta">
+              <span>LAST SCAN</span>
+              <strong>
+                {telemetry
+                  ? new Date(telemetry.cycle_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "Awaiting first cycle"}
+              </strong>
+              <span>NEWS PLUGINS</span>
+              <strong>
+                {telemetry
+                  ? `${telemetry.plugins_online} / ${telemetry.plugins_total} online`
+                  : "Not configured"}
+              </strong>
+              <span>SCAN COVERAGE</span>
+              <strong>
+                {telemetry
+                  ? `${telemetry.stocks_scanned} / 100 ${telemetry.coverage_complete ? "complete" : "partial"}`
+                  : "No completed scan"}
+              </strong>
+            </div>
+            <button className="cycle-button" onClick={() => void runCycle()} disabled={scanBusy}>
+              {scanBusy ? (
+                <>
+                  <i className="button-spinner" /> Running cycle…
+                </>
+              ) : (
+                <>
+                  Run 10m scan <span>→</span>
+                </>
+              )}
+            </button>
+            <div className="cycle-state" aria-live="polite">
+              {scanMessage || "Manual scans use currently available sources."}
+            </div>
+            <button
+              className="pause-button"
+              onClick={() => setPaused((value) => !value)}
+              aria-pressed={paused}
+            >
+              <span className={`pause-indicator ${paused ? "paused" : ""}`} />
+              <span>{paused ? "Resume" : "Pause"} price stream</span>
+              <small>{paused ? "PAUSED" : "ACTIVE"}</small>
+            </button>
+            {paused && (
+              <span className="pause-note">
+                Price and telemetry polling pauses. Manual scan remains available.
+              </span>
+            )}
+          </aside>
+        </div>
+
+        <section className="asset-deep-dive" id="boardroom" aria-labelledby="deep-dive-title">
+          <header className="deep-dive-heading">
+            <div>
+              <span className="card-index">SECTION 03 / ASSET DEEP DIVE</span>
+              <h3 id="deep-dive-title">
+                {activeTicker} <em>· {TICKER_NAMES[activeTicker]}</em>
+              </h3>
+            </div>
+            <span className="coverage-count">
+              {activeTickerQuote?.source === "yahoo" ? "LIVE PRICE" : "DEMO / FALLBACK"}
+            </span>
+          </header>
+          <div className="deep-dive-grid">
+            <article>
+              <span className="card-index">01 / MACRO REGIME</span>
+              <strong>{regime ? `BULL ${regime.bull}%` : "Awaiting cycle"}</strong>
+              <p>
+                {regime
+                  ? `Universe aggregate · neutral ${regime.neutral}% · bear ${regime.bear}%`
+                  : "No complete 100-stock snapshot yet."}
+              </p>
+            </article>
+            <article>
+              <span className="card-index">02 / SECTOR CONTAGION</span>
+              <strong>
+                {activeTickerMetric
+                  ? `${number.format(activeTickerMetric.delta_v_e)}σ ΔVₑ`
+                  : "Awaiting cycle"}
+              </strong>
+              <p>
+                {activeTickerMetric
+                  ? `Volatility ${number.format(activeTickerMetric.v_e)}σ · z-score ${number.format(activeTickerMetric.sigma)}`
+                  : "Peer-relative metrics require a completed cycle."}
+              </p>
+            </article>
+            <article>
+              <span className="card-index">03 / MICROSTRUCTURE</span>
+              <strong>
+                {activeTickerMetric ? (activeTickerMetric.ifs / 100).toFixed(2) : "Awaiting cycle"}
+              </strong>
+              <p>
+                {activeTickerMetric
+                  ? `IFS · invariance ${number.format(activeTickerMetric.i_p)} · ${activeTickerMetric.channel_consensus} distinct channels`
+                  : "Order-book and options feeds are not connected; no hidden flow is inferred."}
+              </p>
+            </article>
+            <article>
+              <span className="card-index">04 / MULTI-MODAL NEWS NLP</span>
+              <strong>
+                {activeTickerMetric
+                  ? `${activeTickerMetric.news_count_10m} headlines / 10m`
+                  : "Awaiting cycle"}
+              </strong>
+              <p>
+                {activeTickerMetric
+                  ? activeTickerMetric.zero_news_anomaly
+                    ? "Zero-catalyst anomaly verified across available public sources."
+                    : `${activeTickerMetric.news_count_4h} headlines in 4h · sentiment ${number.format(activeTickerMetric.sentiment_score)}`
+                  : "Public-catalyst counts appear after feed coverage completes."}
+              </p>
+            </article>
+            <article>
+              <span className="card-index">05 / ASI PROBABILITY CALIBRATION</span>
+              <strong>
+                {activeTickerMetric
+                  ? `${Math.round(activeTickerMetric.i_p * 100)}%`
+                  : "Awaiting cycle"}
+              </strong>
+              <p>
+                {activeTickerMetric
+                  ? `Bull ${activeTickerMetric.boardroom_prob.bull}% · neutral ${activeTickerMetric.boardroom_prob.neutral}% · bear ${activeTickerMetric.boardroom_prob.bear}%`
+                  : "Calibration is withheld until the latest cycle is available."}
+              </p>
+            </article>
+          </div>
+          <div className="deep-dive-lower">
+            <div className="deep-dive-regime">
+              <span className="card-index">BOARDROOM OUTCOME MODEL</span>
+              {activeTickerMetric ? (
+                <>
+                  <div
+                    className="deep-dive-prob-bar"
+                    role="img"
+                    aria-label={`Bull ${activeTickerMetric.boardroom_prob.bull} percent, neutral ${activeTickerMetric.boardroom_prob.neutral} percent, bear ${activeTickerMetric.boardroom_prob.bear} percent`}
+                  >
+                    <i style={{ width: `${activeTickerMetric.boardroom_prob.bull}%` }} />
+                    <i style={{ width: `${activeTickerMetric.boardroom_prob.neutral}%` }} />
+                    <i style={{ width: `${activeTickerMetric.boardroom_prob.bear}%` }} />
+                  </div>
+                  <div className="regime-values">
+                    <span>
+                      BULL <strong>{activeTickerMetric.boardroom_prob.bull}%</strong>
+                    </span>
+                    <span>
+                      NEUTRAL <strong>{activeTickerMetric.boardroom_prob.neutral}%</strong>
+                    </span>
+                    <span>
+                      BEAR <strong>{activeTickerMetric.boardroom_prob.bear}%</strong>
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p>Awaiting a completed telemetry cycle.</p>
+              )}
+            </div>
+            <div className="deep-dive-headlines">
+              <span className="card-index">LATEST PUBLIC CATALYSTS</span>
+              {activeTickerMetric?.latest_headlines.length ? (
+                activeTickerMetric.latest_headlines.slice(0, 3).map((headline) => (
+                  <a
+                    key={`${headline.url}-${headline.timestamp_utc}`}
+                    href={headline.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <span>{headline.channel}</span>
+                    <strong>{headline.headline}</strong>
+                    <time dateTime={headline.timestamp_utc}>
+                      {new Date(headline.timestamp_utc).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  </a>
+                ))
+              ) : (
+                <p>
+                  {latestHeadline
+                    ? latestHeadline.headline
+                    : "No public catalysts in the latest completed snapshot."}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+        <div className="terminal-disclaimer" id="methodology">
+          Market data is informational, not investment advice. Synthetic quotes and historical demo
+          series are explicitly labeled. Unsupported feeds are shown as unavailable, never presented
+          as observed signals.
+        </div>
+
+        {selected && (
+          <ChartDialog
+            ticker={selected}
+            quote={quoteByTicker.get(selected)}
+            metric={metricByTicker.get(selected)}
+            range={range}
+            setRange={setRange}
+            onClose={closeChart}
+          />
+        )}
+      </section>
+    </>
+  );
+}
+
+function ChartDialog({
+  ticker,
+  quote,
+  metric,
+  range,
+  setRange,
+  onClose,
+}: {
+  ticker: UniverseTicker;
+  quote: LiveQuote | undefined;
+  metric: StockCycleMetric | undefined;
+  range: RangeKey;
+  setRange: (range: RangeKey) => void;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const history = useQuery({
+    queryKey: ["neuroquant", "history", ticker, range],
+    queryFn: async (): Promise<HistoryResponse> => {
+      const response = await fetch(
+        `/api/prices/history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(range)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("Historical prices are unavailable");
+      return response.json() as Promise<HistoryResponse>;
+    },
+    enabled: true,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  const points = history.data?.points ?? [];
+  const chartLine = points.length > 1 ? historyPath(points) : quote ? quotePath(quote) : "";
+  const chartSource =
+    points.length > 1
+      ? (history.data?.source ?? "simulated")
+      : quote?.source === "yahoo"
+        ? "yahoo"
+        : "simulated";
+  const chartCaption =
+    points.length > 1
+      ? `${itemLabel(range)} historical prices · Yahoo Finance`
+      : quote?.source === "yahoo"
+        ? "Live quote sparkline · historical range unavailable"
+        : "Demo sparkline · historical feed unavailable";
+  const last = points.at(-1)?.close ?? quote?.price ?? 0;
+  const first = points[0]?.close ?? quote?.prev_close ?? last;
+  const change = first ? ((last - first) / first) * 100 : 0;
+  const chartTitleId = `chart-title-${ticker.toLowerCase()}`;
+
+  return (
+    <div
+      className="chart-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="chart-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={chartTitleId}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+      >
+        <header className="chart-dialog-head">
+          <div>
+            <span className="card-index">
+              PRICE HISTORY /{" "}
+              {points.length > 1
+                ? "YAHOO FINANCE"
+                : quote?.source === "yahoo"
+                  ? "LIVE QUOTE"
+                  : "DEMO DATA"}
+            </span>
+            <h2 id={chartTitleId}>
+              {ticker} <span>· {TICKER_NAMES[ticker]}</span>
+            </h2>
+          </div>
+          <button ref={closeRef} className="chart-close" onClick={onClose} aria-label="Close chart">
+            ×
+          </button>
+        </header>
+        <div className="chart-summary">
+          <strong>{money.format(last)}</strong>
+          <span className={change >= 0 ? "positive-cell" : "negative-cell"}>
+            {change >= 0 ? "+" : ""}
+            {number.format(change)}%
+          </span>
+          {metric && (
+            <span className="chart-score">
+              Vₑ {number.format(metric.v_e)}σ · IFS {metric.ifs}
+            </span>
+          )}
+        </div>
+        <div className="chart-ranges" aria-label="Chart range">
+          {ranges.map((item) => (
+            <button
+              key={item.key}
+              className={range === item.key ? "active" : ""}
+              aria-pressed={range === item.key}
+              onClick={() => setRange(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="chart-plot" aria-busy={history.isFetching}>
+          {chartLine ? (
+            <svg
+              viewBox="0 0 1000 190"
+              role="img"
+              aria-label={`${chartSource === "yahoo" ? "Historical" : "Demo"} ${itemLabel(range)} price chart for ${ticker}`}
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stopColor="var(--lime)" stopOpacity=".23" />
+                  <stop offset="1" stopColor="var(--lime)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d={`M ${chartLine.split(" ").join(" L ")} L 1000 190 L 0 190 Z`}
+                fill="url(#chart-fill)"
+              />
+              <polyline
+                points={chartLine}
+                fill="none"
+                stroke="var(--lime)"
+                strokeWidth="3"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : (
+            <div className="chart-empty">
+              {history.isLoading
+                ? "Loading price history…"
+                : "Historical price data is unavailable."}
+            </div>
+          )}
+        </div>
+        <div className="chart-footer">
+          <span>{chartCaption}</span>
+          <span>
+            {points.length
+              ? `${points.length} data points`
+              : `${quote?.spark.length ?? 0} intraday points`}
+          </span>
+        </div>
+        {history.isError && (
+          <p className="chart-error" role="status">
+            Could not retrieve this historical range. Showing the quote sparkline only; it does not
+            represent the selected period.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function itemLabel(range: RangeKey) {
+  return ranges.find((item) => item.key === range)?.label ?? range;
+}

@@ -10,11 +10,31 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiFundamentalsRouteImport } from './routes/api/fundamentals'
+import { Route as ApiTelemetryRouteImport } from './routes/api/telemetry'
+import { Route as ApiCycle10mRouteImport } from './routes/api/cycle/10m'
 import { Route as ApiNewsStreamRouteImport } from './routes/api/news/stream'
+import { Route as ApiPricesHistoryRouteImport } from './routes/api/prices/history'
+import { Route as ApiPricesLiveRouteImport } from './routes/api/prices/live'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFundamentalsRoute = ApiFundamentalsRouteImport.update({
+  id: '/api/fundamentals',
+  path: '/api/fundamentals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelemetryRoute = ApiTelemetryRouteImport.update({
+  id: '/api/telemetry',
+  path: '/api/telemetry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCycle10mRoute = ApiCycle10mRouteImport.update({
+  id: '/api/cycle/10m',
+  path: '/api/cycle/10m',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNewsStreamRoute = ApiNewsStreamRouteImport.update({
@@ -22,31 +42,83 @@ const ApiNewsStreamRoute = ApiNewsStreamRouteImport.update({
   path: '/api/news/stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPricesHistoryRoute = ApiPricesHistoryRouteImport.update({
+  id: '/api/prices/history',
+  path: '/api/prices/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPricesLiveRoute = ApiPricesLiveRouteImport.update({
+  id: '/api/prices/live',
+  path: '/api/prices/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/fundamentals': typeof ApiFundamentalsRoute
+  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
+  '/api/prices/history': typeof ApiPricesHistoryRoute
+  '/api/prices/live': typeof ApiPricesLiveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/fundamentals': typeof ApiFundamentalsRoute
+  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
+  '/api/prices/history': typeof ApiPricesHistoryRoute
+  '/api/prices/live': typeof ApiPricesLiveRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/fundamentals': typeof ApiFundamentalsRoute
+  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
+  '/api/prices/history': typeof ApiPricesHistoryRoute
+  '/api/prices/live': typeof ApiPricesLiveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/news/stream'
+  fullPaths:
+    | '/'
+    | '/api/fundamentals'
+    | '/api/telemetry'
+    | '/api/cycle/10m'
+    | '/api/news/stream'
+    | '/api/prices/history'
+    | '/api/prices/live'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/news/stream'
-  id: '__root__' | '/' | '/api/news/stream'
+  to:
+    | '/'
+    | '/api/fundamentals'
+    | '/api/telemetry'
+    | '/api/cycle/10m'
+    | '/api/news/stream'
+    | '/api/prices/history'
+    | '/api/prices/live'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/fundamentals'
+    | '/api/telemetry'
+    | '/api/cycle/10m'
+    | '/api/news/stream'
+    | '/api/prices/history'
+    | '/api/prices/live'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiFundamentalsRoute: typeof ApiFundamentalsRoute
+  ApiTelemetryRoute: typeof ApiTelemetryRoute
+  ApiCycle10mRoute: typeof ApiCycle10mRoute
   ApiNewsStreamRoute: typeof ApiNewsStreamRoute
+  ApiPricesHistoryRoute: typeof ApiPricesHistoryRoute
+  ApiPricesLiveRoute: typeof ApiPricesLiveRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +130,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fundamentals': {
+      id: '/api/fundamentals'
+      path: '/api/fundamentals'
+      fullPath: '/api/fundamentals'
+      preLoaderRoute: typeof ApiFundamentalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telemetry': {
+      id: '/api/telemetry'
+      path: '/api/telemetry'
+      fullPath: '/api/telemetry'
+      preLoaderRoute: typeof ApiTelemetryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cycle/10m': {
+      id: '/api/cycle/10m'
+      path: '/api/cycle/10m'
+      fullPath: '/api/cycle/10m'
+      preLoaderRoute: typeof ApiCycle10mRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/news/stream': {
       id: '/api/news/stream'
       path: '/api/news/stream'
@@ -65,12 +158,31 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNewsStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/prices/history': {
+      id: '/api/prices/history'
+      path: '/api/prices/history'
+      fullPath: '/api/prices/history'
+      preLoaderRoute: typeof ApiPricesHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/prices/live': {
+      id: '/api/prices/live'
+      path: '/api/prices/live'
+      fullPath: '/api/prices/live'
+      preLoaderRoute: typeof ApiPricesLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiFundamentalsRoute: ApiFundamentalsRoute,
+  ApiTelemetryRoute: ApiTelemetryRoute,
+  ApiCycle10mRoute: ApiCycle10mRoute,
   ApiNewsStreamRoute: ApiNewsStreamRoute,
+  ApiPricesHistoryRoute: ApiPricesHistoryRoute,
+  ApiPricesLiveRoute: ApiPricesLiveRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

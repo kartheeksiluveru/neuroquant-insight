@@ -1,0 +1,877 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
+import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
+
+type HistoryRange = "1m" | "1h" | "1d" | "1mo" | "6mo" | "1y";
+type HeroRange = "5s" | HistoryRange;
+type HistoryPoint = {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+type HistoryResponse = {
+  points: HistoryPoint[];
+  source: "yahoo" | "simulated";
+  updated_at: string;
+};
+type FundamentalsResponse = {
+  ticker: UniverseTicker;
+  source: "yahoo" | "demo-fallback";
+  updated_at: string;
+  market_cap: number | null;
+  current_price: number | null;
+  high_52_week: number | null;
+  low_52_week: number | null;
+  pe_ratio: number | null;
+  book_value: number | null;
+  dividend_yield: number | null;
+  roce: number | null;
+  roe: number | null;
+  face_value: number | null;
+};
+
+type Props = {
+  ticker: UniverseTicker;
+  onSelectTicker: (ticker: UniverseTicker) => void;
+  onOpenChart: (trigger: HTMLButtonElement) => void;
+  prices: LivePricesResponse | undefined;
+  telemetry: CycleSnapshot | undefined;
+  paused: boolean;
+};
+
+const heroRanges: { key: HeroRange; label: string; note: string }[] = [
+  { key: "5s", label: "5S", note: "quote refresh" },
+  { key: "1m", label: "1M", note: "1-minute bars" },
+  { key: "1h", label: "1H", note: "hourly bars" },
+  { key: "1d", label: "1D", note: "one day" },
+  { key: "1mo", label: "1MO", note: "one month" },
+  { key: "6mo", label: "6MO", note: "six months" },
+  { key: "1y", label: "1YR", note: "one year" },
+];
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+function selectedMetric(snapshot: CycleSnapshot | undefined, ticker: UniverseTicker) {
+  return snapshot?.stocks.find((stock) => stock.ticker === ticker);
+}
+
+function chartPointsPath(values: number[], width: number, height: number, top = 12, bottom = 12) {
+  if (values.length < 2) return "";
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || Math.max(0.01, max * 0.005);
+  return values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * width;
+      const y = top + (1 - (value - min) / span) * (height - top - bottom);
+      return `${index ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function movingAverage(values: number[], windowSize: number) {
+  return values.map((_, index) => {
+    const start = Math.max(0, index - windowSize + 1);
+    const window = values.slice(start, index + 1);
+    return window.length === windowSize
+      ? window.reduce((sum, value) => sum + value, 0) / windowSize
+      : Number.NaN;
+  });
+}
+
+export function LiveHeroTerminal({
+  ticker,
+  onSelectTicker,
+  onOpenChart,
+  prices,
+  telemetry,
+  paused,
+}: Props) {
+  const [mounted, setMounted] = useState(false);
+  const [range, setRange] = useState<HeroRange>("1d");
+  const [search, setSearch] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [chartType, setChartType] = useState<"line" | "candles">("line");
+  const [showVolume, setShowVolume] = useState(true);
+  const [show50, setShow50] = useState(false);
+  const [show200, setShow200] = useState(false);
+  const [showFundamentals, setShowFundamentals] = useState(false);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dialogCloseRef = useRef<HTMLButtonElement>(null);
+  const quote = prices?.quotes.find((item) => item.ticker === ticker);
+  const metric = selectedMetric(telemetry, ticker);
+  const history = useQuery({
+    queryKey: ["neuroquant", "hero-history", ticker, range],
+    queryFn: async (): Promise<HistoryResponse> => {
+      const response = await fetch(
+        `/api/prices/history?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(range)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("Historical price feed is unavailable");
+      return response.json() as Promise<HistoryResponse>;
+    },
+    enabled: range !== "5s",
+    staleTime: 30_000,
+    retry: 1,
+  });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        setPickerOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const matches = useMemo(
+    () =>
+      NEUROQUANT_100_UNIVERSE.filter(
+        (symbol) =>
+          !normalizedSearch ||
+          symbol.toLowerCase().includes(normalizedSearch) ||
+          TICKER_NAMES[symbol].toLowerCase().includes(normalizedSearch),
+      ).slice(0, 8),
+    [normalizedSearch],
+  );
+
+  const points = useMemo(() => {
+    if (range === "5s") {
+      const spark = quote?.spark ?? [];
+      return spark.map((close, index) => ({
+        time: Date.now() - (spark.length - index) * 5_000,
+        open: close,
+        high: close,
+        low: close,
+        close,
+        volume: 0,
+      }));
+    }
+    return history.data?.points ?? [];
+  }, [history.data?.points, quote?.spark, range]);
+  const closes = points.map((point) => point.close);
+  const high = points.length ? Math.max(...points.map((point) => point.high)) : (quote?.price ?? 0);
+  const low = points.length ? Math.min(...points.map((point) => point.low)) : (quote?.price ?? 0);
+  const latest = points.at(-1)?.close ?? quote?.price ?? 0;
+  const first = points[0]?.close ?? quote?.prev_close ?? latest;
+  const windowChange = first ? ((latest - first) / first) * 100 : 0;
+  const average50 = movingAverage(closes, 50);
+  const average200 = movingAverage(closes, 200);
+  const volumeMax = Math.max(1, ...points.map((point) => point.volume));
+  const source = range === "5s" ? quote?.source : history.data?.source;
+  const selectedPoint =
+    hoverIndex === null ? points.at(-1) : points[Math.min(hoverIndex, points.length - 1)];
+  const metricTime = telemetry?.cycle_at
+    ? new Date(telemetry.cycle_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "Awaiting cycle";
+  const pricePath = chartPointsPath(closes, 1000, 210, 12, 12);
+  const minPrice = points.length ? Math.min(...points.map((point) => point.low)) : 0;
+  const maxPrice = points.length ? Math.max(...points.map((point) => point.high)) : 1;
+  const priceSpan = maxPrice - minPrice || Math.max(0.01, maxPrice * 0.005);
+  const candleX = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 1000 : 0);
+  const candleY = (value: number) => 12 + (1 - (value - minPrice) / priceSpan) * 186;
+  const priority = (telemetry?.stocks ?? [])
+    .filter((stock) => stock.zero_news_anomaly || stock.v_e >= 3.5 || stock.ifs >= 85)
+    .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e)
+    .slice(0, 4);
+  const coverageReady = Boolean(telemetry?.coverage_complete && prices?.source !== "simulated");
+  const chartLoading = range !== "5s" && history.isFetching && !history.data;
+  const inputMatches = pickerOpen && matches.length > 0;
+
+  return (
+    <section className="hero-live" id="home" aria-labelledby="hero-live-title">
+      <div className="hero-live-heading">
+        <div>
+          <span className="live-kicker">
+            <i /> NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE
+          </span>
+          <h1 id="hero-live-title">
+            Read the market
+            <br />
+            <em>beneath the move.</em>
+          </h1>
+          <p>
+            Live price action, cycle telemetry, and public catalysts across the covered 100-stock
+            universe.
+          </p>
+        </div>
+        <div className="hero-live-badges" aria-live="polite">
+          <span
+            className={prices?.source === "simulated" ? "source-badge demo" : "source-badge live"}
+          >
+            <i />{" "}
+            {prices?.source === "simulated"
+              ? "DEMO DATA"
+              : prices?.source === "mixed"
+                ? "MIXED FEED"
+                : "LIVE YAHOO FINANCE"}
+          </span>
+          <span className="market-status">
+            <i /> {prices?.market_status ?? "CONNECTING"}
+          </span>
+        </div>
+      </div>
+
+      <div className="hero-live-grid">
+        <section className="hero-chart-card" aria-labelledby="hero-chart-title">
+          <div className="hero-chart-head">
+            <div className="hero-ticker-picker">
+              <label className="sr-only" htmlFor="hero-ticker-search">
+                Search the 100-stock universe
+              </label>
+              <input
+                ref={inputRef}
+                id="hero-ticker-search"
+                value={search}
+                onFocus={() => setPickerOpen(true)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPickerOpen(true);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setPickerOpen(false);
+                  if (event.key === "Enter" && matches[0]) {
+                    onSelectTicker(matches[0]);
+                    setSearch("");
+                    setPickerOpen(false);
+                  }
+                }}
+                placeholder="Search ticker or company"
+                role="combobox"
+                aria-expanded={inputMatches}
+                aria-controls="hero-ticker-options"
+                aria-autocomplete="list"
+                autoComplete="off"
+              />
+              {inputMatches && (
+                <div
+                  className="hero-ticker-options"
+                  id="hero-ticker-options"
+                  role="listbox"
+                  aria-label="Matching stocks"
+                >
+                  {matches.map((symbol) => (
+                    <button
+                      key={symbol}
+                      role="option"
+                      aria-selected={symbol === ticker}
+                      onClick={() => {
+                        onSelectTicker(symbol);
+                        setSearch("");
+                        setPickerOpen(false);
+                      }}
+                    >
+                      <strong>{symbol}</strong>
+                      <span>{TICKER_NAMES[symbol]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <span className="hero-market-chip">
+              <i /> {prices?.market_status ?? "CONNECTING"}
+            </span>
+          </div>
+
+          <div className="hero-quote-row">
+            <div>
+              <span className="hero-company">
+                {ticker} <span>· {TICKER_NAMES[ticker]}</span>
+              </span>
+              <h2 id="hero-chart-title">{quote ? currency.format(quote.price) : "—"}</h2>
+              <span
+                className={quote && quote.change_pct >= 0 ? "hero-change up" : "hero-change down"}
+              >
+                {quote
+                  ? `${quote.change_pct >= 0 ? "+" : ""}${decimal.format(quote.change_pct)}%`
+                  : "Price feed unavailable"}
+                <small> INTRADAY</small>
+              </span>
+            </div>
+            <div className="hero-quote-meta">
+              <span>HIGH / LOW</span>
+              <strong>
+                {currency.format(high)} <small>/</small> {currency.format(low)}
+              </strong>
+              <span>BID / ASK</span>
+              <strong>
+                {quote
+                  ? `${currency.format(quote.bid)} / ${currency.format(quote.ask)}`
+                  : "Awaiting quote"}
+              </strong>
+              <span>UPDATED</span>
+              <strong>
+                {mounted && quote
+                  ? new Date(quote.updated_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })
+                  : "—"}
+              </strong>
+            </div>
+          </div>
+
+          <div className="hero-chart-tools">
+            <div className="hero-range-list" role="group" aria-label="Chart interval">
+              {heroRanges.map((item) => (
+                <button
+                  key={item.key}
+                  className={range === item.key ? "active" : ""}
+                  aria-pressed={range === item.key}
+                  onClick={() => {
+                    setRange(item.key);
+                    setHoverIndex(null);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="hero-chart-actions">
+              <button
+                className={chartType === "line" ? "active" : ""}
+                aria-pressed={chartType === "line"}
+                onClick={() => setChartType("line")}
+              >
+                Line
+              </button>
+              <button
+                className={chartType === "candles" ? "active" : ""}
+                aria-pressed={chartType === "candles"}
+                onClick={() => setChartType("candles")}
+              >
+                Candles
+              </button>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showVolume}
+                  onChange={(event) => setShowVolume(event.target.checked)}
+                />{" "}
+                Volume
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={show50}
+                  onChange={(event) => setShow50(event.target.checked)}
+                />{" "}
+                50MA
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={show200}
+                  onChange={(event) => setShow200(event.target.checked)}
+                />{" "}
+                200MA
+              </label>
+              <button
+                className="expand-chart"
+                onClick={(event) => onOpenChart(event.currentTarget)}
+              >
+                Open chart
+              </button>
+            </div>
+          </div>
+
+          <div className="hero-chart-plot" aria-busy={chartLoading}>
+            {points.length > 1 ? (
+              <svg
+                viewBox="0 0 1000 300"
+                role="img"
+                aria-label={`${source === "simulated" ? "Simulated demo" : "Live"} ${heroRanges.find((item) => item.key === range)?.note} price chart for ${ticker}`}
+                preserveAspectRatio="none"
+                onPointerMove={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const index = Math.round(
+                    ((event.clientX - rect.left) / rect.width) * (points.length - 1),
+                  );
+                  setHoverIndex(Math.max(0, Math.min(points.length - 1, index)));
+                }}
+                onPointerLeave={() => setHoverIndex(null)}
+              >
+                <defs>
+                  <linearGradient id="hero-chart-fill" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="var(--lime)" stopOpacity=".22" />
+                    <stop offset="1" stopColor="var(--lime)" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[0, 1, 2, 3].map((row) => (
+                  <line
+                    key={row}
+                    x1="0"
+                    x2="1000"
+                    y1={20 + row * 55}
+                    y2={20 + row * 55}
+                    className="hero-chart-gridline"
+                  />
+                ))}
+                {showVolume &&
+                  points.map((point, index) => {
+                    const barHeight = Math.max(1, (point.volume / volumeMax) * 48);
+                    return (
+                      <rect
+                        key={`${point.time}-${index}`}
+                        x={candleX(index) - Math.max(1, 340 / points.length) / 2}
+                        y={291 - barHeight}
+                        width={Math.max(1, 340 / points.length)}
+                        height={barHeight}
+                        className="hero-volume-bar"
+                      />
+                    );
+                  })}
+                {chartType === "line" ? (
+                  <>
+                    <path d={`${pricePath} L1000,210 L0,210 Z`} fill="url(#hero-chart-fill)" />
+                    <path d={pricePath} className="hero-price-line" />
+                  </>
+                ) : (
+                  points.map((point, index) => {
+                    const x = candleX(index);
+                    const rising = point.close >= point.open;
+                    const bodyTop = Math.min(candleY(point.open), candleY(point.close));
+                    const bodyHeight = Math.max(
+                      1.5,
+                      Math.abs(candleY(point.open) - candleY(point.close)),
+                    );
+                    return (
+                      <g
+                        key={`${point.time}-${index}`}
+                        className={rising ? "candle-up" : "candle-down"}
+                      >
+                        <line x1={x} x2={x} y1={candleY(point.high)} y2={candleY(point.low)} />
+                        <rect
+                          x={x - Math.max(1, 300 / points.length) / 2}
+                          y={bodyTop}
+                          width={Math.max(1, 300 / points.length)}
+                          height={bodyHeight}
+                        />
+                      </g>
+                    );
+                  })
+                )}
+                {show50 && average50.some(Number.isFinite) && (
+                  <path
+                    d={chartPointsPathScaled(average50, minPrice, maxPrice)}
+                    className="hero-ma-line ma-50"
+                  />
+                )}
+                {show200 && average200.some(Number.isFinite) && (
+                  <path
+                    d={chartPointsPathScaled(average200, minPrice, maxPrice)}
+                    className="hero-ma-line ma-200"
+                  />
+                )}
+                {hoverIndex !== null && (
+                  <line
+                    x1={candleX(hoverIndex)}
+                    x2={candleX(hoverIndex)}
+                    y1="10"
+                    y2="294"
+                    className="hero-crosshair"
+                  />
+                )}
+              </svg>
+            ) : (
+              <div className="hero-chart-empty" role="status">
+                {chartLoading
+                  ? "Loading price history…"
+                  : "Price history is unavailable. Try another interval."}
+              </div>
+            )}
+            {selectedPoint && (
+              <div className="hero-chart-tooltip" aria-live="polite">
+                <span>
+                  {new Date(
+                    selectedPoint.time * (selectedPoint.time < 1e12 ? 1000 : 1),
+                  ).toLocaleString()}
+                </span>
+                <strong>
+                  O {currency.format(selectedPoint.open)} · H {currency.format(selectedPoint.high)}{" "}
+                  · L {currency.format(selectedPoint.low)} · C{" "}
+                  {currency.format(selectedPoint.close)}
+                </strong>
+                <span>
+                  Volume{" "}
+                  {selectedPoint.volume ? decimal.format(selectedPoint.volume) : "not supplied"}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="hero-chart-footer">
+            <span className={source === "simulated" ? "source-note demo" : "source-note live"}>
+              {source === "simulated"
+                ? "SIMULATED FALLBACK"
+                : source === "yahoo"
+                  ? "YAHOO FINANCE"
+                  : "LIVE QUOTE"}{" "}
+              · {heroRanges.find((item) => item.key === range)?.note}
+            </span>
+            <span>
+              {points.length} bars ·{" "}
+              {range === "5s"
+                ? "price snapshots refresh every 5s"
+                : history.data?.updated_at
+                  ? `updated ${new Date(history.data.updated_at).toLocaleTimeString()}`
+                  : "loading source"}
+            </span>
+          </div>
+          {history.isError && range !== "5s" && (
+            <p className="hero-feed-note" role="status">
+              Historical provider is unavailable. The chart will use a clearly labeled deterministic
+              demo series when available.
+            </p>
+          )}
+        </section>
+
+        <aside className="hero-insight-column">
+          <section className="hero-signal-card" aria-labelledby="hero-signal-title" id="anomalies">
+            <div className="hero-card-title">
+              <span>SECTION 01 / SIGNAL TELEMETRY</span>
+              <span className={coverageReady ? "coverage-badge live" : "coverage-badge"}>
+                {coverageReady ? "LIVE SNAPSHOT" : "AWAITING COVERAGE"}
+              </span>
+            </div>
+            <h3 id="hero-signal-title">
+              {ticker} <span>· {TICKER_NAMES[ticker]}</span>
+            </h3>
+            {metric ? (
+              <>
+                <div className="hero-signal-grid">
+                  <div>
+                    <span>VOLATILITY EXPECTANCY</span>
+                    <strong>{decimal.format(metric.v_e)}σ</strong>
+                  </div>
+                  <div>
+                    <span>ZSCORE</span>
+                    <strong>{decimal.format(metric.sigma)}</strong>
+                  </div>
+                  <div>
+                    <span>INFORMED FLOW</span>
+                    <strong>{(metric.ifs / 100).toFixed(2)}</strong>
+                  </div>
+                  <div>
+                    <span>EPSILON</span>
+                    <strong>{decimal.format(metric.epsilon)}</strong>
+                  </div>
+                  <div>
+                    <span>MODEL CONFIDENCE</span>
+                    <strong>{(metric.i_p * 100).toFixed(0)}%</strong>
+                  </div>
+                  <div>
+                    <span>PUBLIC CATALYSTS · 4H</span>
+                    <strong>{metric.news_count_4h}</strong>
+                  </div>
+                </div>
+                <div className="hero-boardroom" id="boardroom">
+                  <div className="hero-boardroom-head">
+                    <span>GAME-THEORY OUTLOOK</span>
+                    <span>Cycle {metricTime}</span>
+                  </div>
+                  <div
+                    className="hero-boardroom-bar"
+                    role="img"
+                    aria-label={`Bull ${metric.boardroom_prob.bull} percent, neutral ${metric.boardroom_prob.neutral} percent, bear ${metric.boardroom_prob.bear} percent`}
+                  >
+                    <i style={{ width: `${metric.boardroom_prob.bull}%` }} />
+                    <i style={{ width: `${metric.boardroom_prob.neutral}%` }} />
+                    <i style={{ width: `${metric.boardroom_prob.bear}%` }} />
+                  </div>
+                  <div className="hero-boardroom-labels">
+                    <span>BULL {metric.boardroom_prob.bull}%</span>
+                    <span>NEUTRAL {metric.boardroom_prob.neutral}%</span>
+                    <span>BEAR {metric.boardroom_prob.bear}%</span>
+                  </div>
+                </div>
+                <div className="hero-coverage-foot">
+                  Channels {metric.channels.length} · News {metric.news_count_10m} / 10m ·{" "}
+                  {telemetry?.stocks_scanned ?? 0}/100 scanned
+                </div>
+              </>
+            ) : (
+              <p className="hero-no-telemetry">
+                No completed cycle snapshot yet. Live prices are shown separately; analytics stay
+                blank until the full cycle finishes.
+              </p>
+            )}
+            <button className="hero-fundamentals-button" onClick={() => setShowFundamentals(true)}>
+              Fundamentals &amp; company profile <span>↗</span>
+            </button>
+          </section>
+
+          <section className="hero-priority-card" aria-labelledby="hero-priority-title">
+            <div className="hero-card-title">
+              <span>PRIORITY RADAR</span>
+              <span>{coverageReady ? `${priority.length} ALERTS` : "SIGNALS PAUSED"}</span>
+            </div>
+            <h3 id="hero-priority-title">High-priority alerts</h3>
+            {priority.length ? (
+              <div className="hero-priority-list">
+                {priority.map((stock) => (
+                  <button key={stock.ticker} onClick={() => onSelectTicker(stock.ticker)}>
+                    <span className="priority-symbol">{stock.ticker}</span>
+                    <span>
+                      {stock.zero_news_anomaly
+                        ? "ZERO-CATALYST MOVE"
+                        : stock.ifs >= 85
+                          ? "HIGH INFORMED FLOW"
+                          : "VOLATILITY ALERT"}
+                    </span>
+                    <strong>{decimal.format(stock.v_e)}σ</strong>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="hero-no-telemetry">
+                {coverageReady
+                  ? "No priority alerts in the latest completed cycle."
+                  : "Waiting for verified price and news coverage."}
+              </p>
+            )}
+            {metric?.latest_headlines?.length ? (
+              <div className="hero-headlines">
+                <span>RECENT CATALYSTS</span>
+                {metric.latest_headlines.slice(0, 2).map((headline) => (
+                  <a key={headline.url} href={headline.url} target="_blank" rel="noreferrer">
+                    {headline.headline}
+                    <small>
+                      {headline.channel} · {new Date(headline.timestamp_utc).toLocaleTimeString()}
+                    </small>
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </section>
+          <section className="hero-macro-card">
+            <span>MACRO REGIME</span>
+            {telemetry?.coverage_complete ? (
+              <>
+                <strong>
+                  {telemetry.price_source === "simulated" ? "DEMO REGIME" : "COVERAGE COMPLETE"}
+                </strong>
+                <small>
+                  {telemetry.plugins_online}/{telemetry.plugins_total} signal channels ·{" "}
+                  {telemetry.stocks_scanned} stocks
+                </small>
+              </>
+            ) : (
+              <>
+                <strong>INSUFFICIENT COVERAGE</strong>
+                <small>Regime probabilities are withheld until feed coverage is complete.</small>
+              </>
+            )}
+          </section>
+        </aside>
+      </div>
+      <div className="hero-methodology-note" id="methodology">
+        All analytics are informational, not investment advice. Public-catalyst zero counts are
+        suppressed when any required feed or universe coverage is incomplete.
+      </div>
+      {showFundamentals && (
+        <FundamentalsDialog
+          ticker={ticker}
+          onSelectTicker={onSelectTicker}
+          onClose={() => setShowFundamentals(false)}
+        />
+      )}
+    </section>
+  );
+}
+
+function chartPointsPathScaled(values: number[], min: number, max: number) {
+  const span = max - min || Math.max(0.01, max * 0.005);
+  return values
+    .map((value, index) => {
+      if (!Number.isFinite(value)) return "";
+      const x = (index / Math.max(1, values.length - 1)) * 1000;
+      const y = 12 + (1 - (value - min) / span) * 186;
+      return `${Number.isFinite(values[index - 1]) ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+function FundamentalsDialog({
+  ticker,
+  onSelectTicker,
+  onClose,
+}: {
+  ticker: UniverseTicker;
+  onSelectTicker: (ticker: UniverseTicker) => void;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState<string>(ticker);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const fundamentals = useQuery({
+    queryKey: ["neuroquant", "fundamentals", ticker],
+    queryFn: async (): Promise<FundamentalsResponse> => {
+      const response = await fetch(`/api/fundamentals?ticker=${encodeURIComponent(ticker)}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Company fundamentals are unavailable");
+      return response.json() as Promise<FundamentalsResponse>;
+    },
+    staleTime: 86_400_000,
+    gcTime: 86_400_000,
+    retry: 1,
+  });
+  const normalized = search.trim().toLowerCase();
+  const matches = NEUROQUANT_100_UNIVERSE.filter(
+    (symbol) =>
+      !normalized ||
+      symbol.toLowerCase().includes(normalized) ||
+      TICKER_NAMES[symbol].toLowerCase().includes(normalized),
+  ).slice(0, 6);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  const data = fundamentals.data;
+  const fields: [string, string][] = [
+    ["Market cap", data?.market_cap == null ? "Not reported" : currency.format(data.market_cap)],
+    [
+      "Current price",
+      data?.current_price == null ? "Not reported" : currency.format(data.current_price),
+    ],
+    [
+      "52-week high",
+      data?.high_52_week == null ? "Not reported" : currency.format(data.high_52_week),
+    ],
+    ["52-week low", data?.low_52_week == null ? "Not reported" : currency.format(data.low_52_week)],
+    ["P/E ratio", data?.pe_ratio == null ? "Not reported" : `${decimal.format(data.pe_ratio)}×`],
+    ["Book value", data?.book_value == null ? "Not reported" : currency.format(data.book_value)],
+    [
+      "Dividend yield",
+      data?.dividend_yield == null ? "Not reported" : `${decimal.format(data.dividend_yield)}%`,
+    ],
+    ["ROCE", data?.roce == null ? "Not reported" : `${decimal.format(data.roce)}%`],
+    ["ROE", data?.roe == null ? "Not reported" : `${decimal.format(data.roe)}%`],
+    ["Face value", data?.face_value == null ? "Not reported" : currency.format(data.face_value)],
+  ];
+
+  return (
+    <div
+      className="fundamentals-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="fundamentals-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fundamentals-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+      >
+        <header className="fundamentals-head">
+          <div>
+            <span className="card-index">COMPANY PROFILE / COVERAGE UNIVERSE</span>
+            <h2 id="fundamentals-title">
+              Fundamentals <span>· {ticker}</span>
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            className="chart-close"
+            onClick={onClose}
+            aria-label="Close fundamentals"
+          >
+            ×
+          </button>
+        </header>
+        <div className="fundamentals-controls">
+          <label htmlFor="fundamentals-search">Find another covered company</label>
+          <input
+            id="fundamentals-search"
+            value={search}
+            onFocus={() => setPickerOpen(true)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPickerOpen(true);
+            }}
+            placeholder="Ticker or company name"
+            autoComplete="off"
+          />
+          {pickerOpen && matches.length > 0 && (
+            <div className="fundamentals-options" role="listbox" aria-label="Covered companies">
+              {matches.map((symbol) => (
+                <button
+                  key={symbol}
+                  role="option"
+                  aria-selected={symbol === ticker}
+                  onClick={() => {
+                    onSelectTicker(symbol);
+                    setSearch(symbol);
+                    setPickerOpen(false);
+                  }}
+                >
+                  {symbol}
+                  <span>{TICKER_NAMES[symbol]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="fundamentals-source" role="status">
+          <span className={data?.source === "yahoo" ? "source-badge live" : "source-badge demo"}>
+            <i />{" "}
+            {data?.source === "yahoo"
+              ? "YAHOO FINANCE · CACHED 24H"
+              : "DEMO FALLBACK · INDICATIVE ONLY"}
+          </span>
+          {data?.updated_at && <small>Updated {new Date(data.updated_at).toLocaleString()}</small>}
+        </div>
+        {fundamentals.isLoading ? (
+          <div className="fundamentals-loading" role="status">
+            Loading company profile…
+          </div>
+        ) : fundamentals.isError ? (
+          <div className="fundamentals-loading" role="status">
+            Company profile is temporarily unavailable. Price and signal data remain separate.
+          </div>
+        ) : (
+          <div className="fundamentals-grid">
+            {fields.map(([label, value]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+        {data?.source === "demo-fallback" && (
+          <p className="fundamentals-disclaimer">
+            Fallback values are deterministic illustrative estimates, not reported company
+            financials. Confirm figures against a primary filing before relying on them.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
