@@ -3,14 +3,16 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, Radio, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { CHANNELS, visibleNews, zeroNewsAnomalies, type ChannelId, type NewsStream } from "@/lib/news";
+import { CHANNELS, NEUROQUANT_UNIVERSE, visibleNews, zeroNewsAnomalies, type ChannelId, type NewsStream } from "@/lib/news";
 import { newsQueryOptions } from "@/lib/news-query";
+import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 
 function relativeTime(date: string, now: string) {
   const minutes = Math.max(0, Math.floor((Date.parse(now) - Date.parse(date)) / 60_000));
   return minutes < 1 ? "JUST NOW" : minutes < 60 ? `${minutes}M AGO` : `${Math.floor(minutes / 60)}H AGO`;
 }
 export function NewsWire({ initialData }: { initialData: NewsStream }) {
+  const wireGlassRef = useLiquidGlass<HTMLDivElement>();
   const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery({
     ...newsQueryOptions,
     initialData,
@@ -38,7 +40,7 @@ export function NewsWire({ initialData }: { initialData: NewsStream }) {
     <section className="news-wire" id="news-wire" aria-labelledby="news-wire-title">
       <div className="wire-heading">
         <div>
-          <span className="wire-eyebrow"><Radio size={13} /> GLOBAL INTELLIGENCE / 09 CHANNELS</span>
+          <span className="wire-eyebrow"><Radio size={13} /> GLOBAL INTELLIGENCE / {CHANNELS.length} CHANNELS</span>
           <h2 id="news-wire-title">Global news. <span>Live wire.</span></h2>
         </div>
         <div className="wire-summary">
@@ -52,7 +54,7 @@ export function NewsWire({ initialData }: { initialData: NewsStream }) {
           const plugin = data.health.find(p => p.channel === channel.id);
           const active = enabled.includes(channel.id);
           const connected = plugin?.status === "ONLINE";
-          return <label key={channel.id} className={`wire-plugin ${active ? "is-enabled" : "is-muted"}`} title={`${channel.label}: ${plugin?.detail ?? "Connecting"}`}>
+          return <label key={channel.id} className={`wire-plugin liquid-glass-chip ${active ? "is-enabled" : "is-muted"}`} title={`${channel.label}: ${plugin?.detail ?? "Connecting"}`}>
             <span className={`wire-status-dot ${connected ? "is-online" : "is-degraded"}`} aria-label={connected ? "Online" : "Degraded"} />
             <span className="wire-plugin-name">{channel.label}</span>
             <span className="wire-count">{plugin?.count ?? 0}</span>
@@ -61,7 +63,7 @@ export function NewsWire({ initialData }: { initialData: NewsStream }) {
         })}
       </div>
 
-      <div className="wire-terminal">
+      <div ref={wireGlassRef} className="wire-terminal liquid-glass liquid-glass--hover">
         <div className="wire-toolbar">
           <div className="wire-terminal-label"><span className={`wire-status-dot ${online > 0 ? "is-online" : "is-degraded"}`} /> MULTI-CHANNEL WIRE <span className="wire-toolbar-count">{shown.length}</span></div>
           <div className="wire-tools">
@@ -97,7 +99,7 @@ export function NewsWire({ initialData }: { initialData: NewsStream }) {
           })}
           {shown.length === 0 && <div className="wire-empty"><WifiOff size={26} /><strong>{enabled.length === 0 ? "ALL CHANNELS MUTED" : search ? "NO MATCHING HEADLINES" : filter === "catalysts" ? "NO MATCHING CATALYSTS" : "AWAITING HEADLINES"}</strong><span>{enabled.length === 0 ? "0 ACTIVE NETWORKS" : `${online} CONNECTED SOURCES`}</span></div>}
         </div>
-        <div className="wire-footer"><span><Radio size={12} /> {isFetching ? "SYNCING" : "20S REFRESH"} · RSS / JSON</span><span>{data.universe_provisional ? "25-TICKER UNIVERSE · PROVISIONAL" : "25-TICKER UNIVERSE"}</span></div>
+        <div className="wire-footer"><span><Radio size={12} /> {isFetching ? "SYNCING" : "20S REFRESH"} · RSS / JSON</span><span>{NEUROQUANT_UNIVERSE.length}-TICKER UNIVERSE{data.universe_provisional ? " · PROVISIONAL" : ""}</span></div>
       </div>
       {data.health.some(p => p.status === "DEGRADED") && <div className="wire-health-note">{data.health.filter(p => p.status === "DEGRADED").map(p => `${CHANNELS.find(c => c.id === p.channel)?.label}: ${p.detail}`).join(" · ")}</div>}
     </section>

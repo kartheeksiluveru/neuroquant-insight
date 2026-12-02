@@ -53,7 +53,8 @@ export function useNeuroQuantLive(paused: boolean) {
     };
   }, []);
 
-  const pollingEnabled = !paused && isVisible;
+  const pollingEnabled = isVisible;
+  const pricePollingEnabled = pollingEnabled && !paused;
   const prices = useQuery({
     queryKey: ["neuroquant", "prices"],
     queryFn: async (): Promise<LivePricesResponse> => {
@@ -62,10 +63,10 @@ export function useNeuroQuantLive(paused: boolean) {
       return response.json() as Promise<LivePricesResponse>;
     },
     initialData: fallbackPrices,
-    enabled: pollingEnabled,
-    refetchInterval: pollingEnabled ? 5_000 : false,
+    enabled: pricePollingEnabled,
+    refetchInterval: pricePollingEnabled ? 5_000 : false,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: pollingEnabled,
+    refetchOnWindowFocus: pricePollingEnabled,
     staleTime: 0,
     retry: 1,
   });

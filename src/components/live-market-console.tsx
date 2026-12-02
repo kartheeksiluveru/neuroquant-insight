@@ -4,6 +4,8 @@ import { LiveHeroTerminal } from "@/components/live-hero-terminal";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { LiveQuote, StockCycleMetric } from "@/lib/market";
 import { useNeuroQuantLive } from "@/hooks/useNeuroQuantLive";
+import { useLiquidGlass } from "@/hooks/useLiquidGlass";
+import { formatEasternTime } from "@/lib/format-time";
 
 type RangeKey = "1mo" | "6mo" | "1y" | "3y" | "5y" | "10y" | "max";
 type HistoryPoint = {
@@ -63,6 +65,21 @@ function quotePath(quote: LiveQuote) {
     .join(" ");
 }
 
+function miniSparkline(values: number[]) {
+  const finiteValues = values.filter(Number.isFinite);
+  const points = finiteValues.length > 1 ? finiteValues : [0, 0];
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const spread = max - min || Math.max(0.01, Math.abs(max) * 0.005);
+  const coordinates = points.map((value, index) => ({
+    x: 5 + (index / (points.length - 1)) * 130,
+    y: 28 - ((value - min) / spread) * 19,
+  }));
+  const line = coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+  const area = `M ${coordinates[0].x},34 L ${coordinates.map((point) => `${point.x},${point.y}`).join(" L ")} L ${coordinates.at(-1)?.x},34 Z`;
+  return { line, area, last: coordinates.at(-1) ?? { x: 135, y: 28 } };
+}
+
 function historyPath(points: HistoryPoint[]) {
   const values = points.map((point) => point.close).filter(Number.isFinite);
   if (values.length < 2) return "";
@@ -72,9 +89,18 @@ function historyPath(points: HistoryPoint[]) {
   return values
     .map(
       (value, index) =>
-        `${(index / (values.length - 1)) * 1000},${170 - ((value - min) / spread) * 145}`,
+        `${(index / (values.length - 1)) * 1000},${145 - ((value - min) / spread) * 115}`,
     )
     .join(" ");
+}
+
+function movingAverage(values: number[], windowSize: number) {
+  return values.map((_, index) => {
+    if (index + 1 < windowSize) return Number.NaN;
+    const window = values.slice(index + 1 - windowSize, index + 1);
+    if (window.some((value) => !Number.isFinite(value))) return Number.NaN;
+    return window.reduce((sum, value) => sum + value, 0) / windowSize;
+  });
 }
 
 function MetricValue({ metric, thresholds }: { metric: StockCycleMetric; thresholds: Thresholds }) {
@@ -126,6 +152,11 @@ export function LiveMarketConsole() {
   const [scanBusy, setScanBusy] = useState(false);
   const [secondsToCycle, setSecondsToCycle] = useState(600);
   const chartTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const statsGlassRef = useLiquidGlass<HTMLDivElement>();
+  const universeGlassRef = useLiquidGlass<HTMLDivElement>();
+  const thresholdsGlassRef = useLiquidGlass<HTMLElement>();
+  const cycleGlassRef = useLiquidGlass<HTMLElement>();
+  const deepDiveGlassRef = useLiquidGlass<HTMLElement>();
 
   useEffect(() => {
     const handleSearchShortcut = (event: KeyboardEvent) => {
@@ -238,11 +269,7 @@ export function LiveMarketConsole() {
       metric.zero_news_anomaly && (metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs),
   ).length;
   const currentTime = prices?.updated_at
-    ? new Date(prices.updated_at).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
+    ? formatEasternTime(prices.updated_at, true)
     : "—";
 
   const runCycle = async () => {
@@ -281,6 +308,9 @@ export function LiveMarketConsole() {
     );
 
   const activeTickerMetric = metricByTicker.get(activeTicker);
+  const completePublicCoverage = Boolean(
+    telemetry?.coverage_complete && prices && prices.source !== "simulated",
+  );
   const activeTickerQuote = quoteByTicker.get(activeTicker);
   const momentum = activeTickerQuote?.change_pct ?? null;
   const latestHeadline = activeTickerMetric?.latest_headlines[0];
@@ -323,7 +353,7 @@ export function LiveMarketConsole() {
           </div>
           <div className="live-head-status">
             <span className="universe-live-status">
-              <i /> 100 / 100 UNIVERSE • LIVE PRICE LOOP
+              <i /> 100 / 100 UNIVERSE • {paused ? "PRICE LOOP PAUSED" : "LIVE PRICE LOOP"}
             </span>
             <span className={`market-status ${prices?.market_open ? "market-open" : ""}`}>
               <i /> {prices?.market_status ?? "CONNECTING"}
@@ -340,7 +370,7 @@ export function LiveMarketConsole() {
           </div>
         </div>
 
-        <div className="live-stats" aria-label="Market summary">
+        <div ref={statsGlassRef} className="live-stats liquid-glass" aria-label="Market summary">
           <div>
             <span>UNIVERSE</span>
             <strong>{NEUROQUANT_100_UNIVERSE.length}</strong>
@@ -349,7 +379,7 @@ export function LiveMarketConsole() {
           <div>
             <span>ACTIVE ALERTS</span>
             <strong>{telemetry ? String(activeAlerts).padStart(2, "0") : "—"}</strong>
-            <small>{telemetry ? "current thresholds" : "awaiting cycle"}</small>
+            <small>{telemetry ? "current thresholds" : "calibrating"}</small>
           </div>
           <div>
             <span>LAST PRICE UPDATE</span>
@@ -366,13 +396,13 @@ export function LiveMarketConsole() {
                 : "—:—"}
             </strong>
             <small>
-              {telemetry ? `${telemetry.stocks_scanned} stocks scanned` : "awaiting cycle"}
+              {telemetry ? `${telemetry.stocks_scanned} stocks scanned` : "cycle scan pending"}
             </small>
           </div>
         </div>
 
         <div className="console-toolbar">
-          <label className="console-search">
+          <label className="console-search liquid-glass-chip">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
@@ -391,7 +421,7 @@ export function LiveMarketConsole() {
             ).map((key) => (
               <button
                 key={key}
-                className={filter === key ? "active" : ""}
+                className={`liquid-glass-chip ${filter === key ? "active" : ""}`}
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
               >
@@ -412,7 +442,7 @@ export function LiveMarketConsole() {
             ))}
           </div>
           <button
-            className="console-action"
+            className="console-action liquid-glass-chip"
             onClick={() => void refresh()}
             aria-label="Refresh live quotes"
             title="Refresh quotes"
@@ -423,7 +453,7 @@ export function LiveMarketConsole() {
         </div>
 
         <div className="console-grid">
-          <div className="universe-panel">
+          <div ref={universeGlassRef} className="universe-panel liquid-glass liquid-glass--hover">
             <div className="universe-panel-top">
               <div>
                 <span className="card-index">COVERAGE / 01</span>
@@ -436,14 +466,13 @@ export function LiveMarketConsole() {
             {(pricesError || telemetryError) && (
               <p className="feed-notice" role="status">
                 {pricesError
-                  ? "Price feed is temporarily unavailable; showing the labeled demo snapshot."
-                  : "Cycle telemetry is temporarily unavailable."}
+                  ? "Live quotes are offline. The labeled demo snapshot is active."
+                  : "Cycle data is offline. Live prices remain available."}
               </p>
             )}
             {prices?.source === "simulated" && (
               <p className="feed-notice" role="status">
-                Demo snapshot — not live quotes. Cycle signals are unavailable until real feeds
-                respond.
+                Demo prices are active. Cycle signals resume when live feeds return.
               </p>
             )}
             <div className="universe-table-wrap">
@@ -470,7 +499,8 @@ export function LiveMarketConsole() {
                     return (
                       <tr
                         key={ticker}
-                        className={`${isWatched ? "is-watched" : ""} ${hasAlert ? "is-alert" : ""}`}
+                        className={`${isWatched ? "is-watched" : ""} ${hasAlert ? "is-alert" : ""} ${activeTicker === ticker ? "is-active" : ""}`}
+                        onClick={() => setActiveTicker(ticker)}
                       >
                         <td className="pin-column">
                           <button
@@ -526,18 +556,27 @@ export function LiveMarketConsole() {
                         </td>
                         <td className="mini-spark-cell">
                           {quote ? (
-                            <svg
-                              viewBox="0 0 1000 180"
-                              role="img"
-                              aria-label={`${ticker} intraday price trend`}
-                            >
-                              <polyline
-                                points={quotePath(quote)}
-                                className={quote.change_pct >= 0 ? "spark-up" : "spark-down"}
-                              />
-                            </svg>
+                            (() => {
+                              const trend = miniSparkline(
+                                quote.spark.length > 1 ? quote.spark : [quote.prev_close, quote.price],
+                              );
+                              const trendClass = quote.change_pct >= 0 ? "spark-up" : "spark-down";
+                              return (
+                                <svg
+                                  className={`mini-spark ${trendClass}`}
+                                  viewBox="0 0 140 38"
+                                  role="img"
+                                  aria-label={`${ticker} intraday price trend ${quote.change_pct >= 0 ? "up" : "down"} ${number.format(Math.abs(quote.change_pct))} percent`}
+                                  preserveAspectRatio="none"
+                                >
+                                  <path className="mini-spark-area" d={trend.area} />
+                                  <polyline className="mini-spark-line" points={trend.line} />
+                                  <circle className="mini-spark-end" cx={trend.last.x} cy={trend.last.y} r="2.4" />
+                                </svg>
+                              );
+                            })()
                           ) : (
-                            <span>—</span>
+                            <span className="mini-spark-empty">Waiting for quote</span>
                           )}
                           <button
                             className="view-chart"
@@ -589,7 +628,7 @@ export function LiveMarketConsole() {
           </span>
         </div>
         <div className="studio-grid">
-          <aside className="signal-panel" aria-labelledby="signal-title">
+          <aside ref={thresholdsGlassRef} className="signal-panel liquid-glass liquid-glass--hover" aria-labelledby="signal-title">
             <div className="universe-panel-top">
               <div>
                 <span className="card-index">SECTION 02 / THRESHOLD STUDIO</span>
@@ -646,16 +685,20 @@ export function LiveMarketConsole() {
             </label>
             <div className="threshold-summary">
               <span className="threshold-summary-count">
-                {String(activeAlerts).padStart(2, "0")}
+                {telemetry ? String(activeAlerts).padStart(2, "0") : "—"}
               </span>
-              <span>stocks currently meet either threshold</span>
+              <span>
+                {telemetry
+                  ? `${activeAlerts} ${activeAlerts === 1 ? "stock meets" : "stocks meet"} the alert rule`
+                  : "Threshold monitor is calibrating."}
+              </span>
             </div>
             <p className="threshold-rule-summary">
               Alert when Vₑ ≥ {thresholds.ve.toFixed(2)}σ or IFS ≥{" "}
               {(thresholds.ifs / 100).toFixed(2)} with no verified public catalyst.
             </p>
           </aside>
-          <aside className="signal-panel stream-cycle-panel" aria-labelledby="cycle-panel-title">
+          <aside ref={cycleGlassRef} className="signal-panel stream-cycle-panel liquid-glass liquid-glass--hover" aria-labelledby="cycle-panel-title">
             <div className="universe-panel-top">
               <div>
                 <span className="card-index">STREAM CONTROL / 10 MINUTE CYCLE</span>
@@ -673,38 +716,35 @@ export function LiveMarketConsole() {
               <span>LAST SCAN</span>
               <strong>
                 {telemetry
-                  ? new Date(telemetry.cycle_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "Awaiting first cycle"}
+                  ? formatEasternTime(telemetry.cycle_at)
+                  : "No scan yet"}
               </strong>
-              <span>NEWS PLUGINS</span>
+              <span>NEWS &amp; POLICY FEEDS</span>
               <strong>
                 {telemetry
                   ? `${telemetry.plugins_online} / ${telemetry.plugins_total} online`
-                  : "Not configured"}
+                  : "Checking feeds"}
               </strong>
-              <span>SCAN COVERAGE</span>
+              <span>UNIVERSE COVERAGE</span>
               <strong>
                 {telemetry
                   ? `${telemetry.stocks_scanned} / 100 ${telemetry.coverage_complete ? "complete" : "partial"}`
-                  : "No completed scan"}
+                  : "First scan pending"}
               </strong>
             </div>
             <button className="cycle-button" onClick={() => void runCycle()} disabled={scanBusy}>
               {scanBusy ? (
                 <>
-                  <i className="button-spinner" /> Running cycle…
+                  <i className="button-spinner" /> Scanning universe…
                 </>
               ) : (
                 <>
-                  Run 10m scan <span>→</span>
+                  Run cycle scan <span>→</span>
                 </>
               )}
             </button>
             <div className="cycle-state" aria-live="polite">
-              {scanMessage || "Manual scans use currently available sources."}
+              {scanMessage || "Runs a fresh pass across tracked prices, news, and filings."}
             </div>
             <button
               className="pause-button"
@@ -717,13 +757,13 @@ export function LiveMarketConsole() {
             </button>
             {paused && (
               <span className="pause-note">
-                Price and telemetry polling pauses. Manual scan remains available.
+                Price polling is paused. Cycle telemetry continues updating in the background.
               </span>
             )}
           </aside>
         </div>
 
-        <section className="asset-deep-dive" id="boardroom" aria-labelledby="deep-dive-title">
+        <section ref={deepDiveGlassRef} className="asset-deep-dive liquid-glass liquid-glass--hover" id="boardroom" aria-labelledby="deep-dive-title">
           <header className="deep-dive-heading">
             <div>
               <span className="card-index">SECTION 03 / ASSET DEEP DIVE</span>
@@ -731,18 +771,27 @@ export function LiveMarketConsole() {
                 {activeTicker} <em>· {TICKER_NAMES[activeTicker]}</em>
               </h3>
             </div>
-            <span className="coverage-count">
-              {activeTickerQuote?.source === "yahoo" ? "LIVE PRICE" : "DEMO / FALLBACK"}
-            </span>
+            <div className="deep-dive-status">
+              <span className="coverage-count">
+                {activeTickerQuote?.source === "yahoo"
+                  ? "LIVE PRICE"
+                  : activeTickerQuote
+                    ? "DEMO PRICE"
+                    : "QUOTE SYNCING"}
+              </span>
+              <span className={`coverage-badge ${completePublicCoverage ? "live" : ""}`}>
+                {completePublicCoverage ? "SCAN COMPLETE" : "CALIBRATING"}
+              </span>
+            </div>
           </header>
           <div className="deep-dive-grid">
             <article>
               <span className="card-index">01 / MACRO REGIME</span>
-              <strong>{regime ? `BULL ${regime.bull}%` : "Awaiting cycle"}</strong>
+              <strong>{regime ? `BULL ${regime.bull}%` : "Calibrating"}</strong>
               <p>
                 {regime
                   ? `Universe aggregate · neutral ${regime.neutral}% · bear ${regime.bear}%`
-                  : "No complete 100-stock snapshot yet."}
+                  : "Universe breadth updates after the next completed scan."}
               </p>
             </article>
             <article>
@@ -750,23 +799,23 @@ export function LiveMarketConsole() {
               <strong>
                 {activeTickerMetric
                   ? `${number.format(activeTickerMetric.delta_v_e)}σ ΔVₑ`
-                  : "Awaiting cycle"}
+                  : "Scanning"}
               </strong>
               <p>
                 {activeTickerMetric
                   ? `Volatility ${number.format(activeTickerMetric.v_e)}σ · z-score ${number.format(activeTickerMetric.sigma)}`
-                  : "Peer-relative metrics require a completed cycle."}
+                  : "Sector-relative volatility updates with cycle data."}
               </p>
             </article>
             <article>
               <span className="card-index">03 / MICROSTRUCTURE</span>
               <strong>
-                {activeTickerMetric ? (activeTickerMetric.ifs / 100).toFixed(2) : "Awaiting cycle"}
+                {activeTickerMetric ? (activeTickerMetric.ifs / 100).toFixed(2) : "Baseline flow"}
               </strong>
               <p>
                 {activeTickerMetric
                   ? `IFS · invariance ${number.format(activeTickerMetric.i_p)} · ${activeTickerMetric.channel_consensus} distinct channels`
-                  : "Order-book and options feeds are not connected; no hidden flow is inferred."}
+                  : "Flow score and invariance update with the next completed scan."}
               </p>
             </article>
             <article>
@@ -774,14 +823,14 @@ export function LiveMarketConsole() {
               <strong>
                 {activeTickerMetric
                   ? `${activeTickerMetric.news_count_10m} headlines / 10m`
-                  : "Awaiting cycle"}
+                  : "Scanning wires"}
               </strong>
               <p>
                 {activeTickerMetric
                   ? activeTickerMetric.zero_news_anomaly
                     ? "Zero-catalyst anomaly verified across available public sources."
                     : `${activeTickerMetric.news_count_4h} headlines in 4h · sentiment ${number.format(activeTickerMetric.sentiment_score)}`
-                  : "Public-catalyst counts appear after feed coverage completes."}
+                  : "Catalyst and sentiment summaries update with each news cycle."}
               </p>
             </article>
             <article>
@@ -789,12 +838,12 @@ export function LiveMarketConsole() {
               <strong>
                 {activeTickerMetric
                   ? `${Math.round(activeTickerMetric.i_p * 100)}%`
-                  : "Awaiting cycle"}
+                  : "Calibrating"}
               </strong>
               <p>
                 {activeTickerMetric
                   ? `Bull ${activeTickerMetric.boardroom_prob.bull}% · neutral ${activeTickerMetric.boardroom_prob.neutral}% · bear ${activeTickerMetric.boardroom_prob.bear}%`
-                  : "Calibration is withheld until the latest cycle is available."}
+                  : "Outcome weights update after the next completed scan."}
               </p>
             </article>
           </div>
@@ -825,7 +874,7 @@ export function LiveMarketConsole() {
                   </div>
                 </>
               ) : (
-                <p>Awaiting a completed telemetry cycle.</p>
+                <p>Outcome model populates after the next completed scan.</p>
               )}
             </div>
             <div className="deep-dive-headlines">
@@ -841,10 +890,7 @@ export function LiveMarketConsole() {
                     <span>{headline.channel}</span>
                     <strong>{headline.headline}</strong>
                     <time dateTime={headline.timestamp_utc}>
-                      {new Date(headline.timestamp_utc).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatEasternTime(headline.timestamp_utc)}
                     </time>
                   </a>
                 ))
@@ -852,7 +898,9 @@ export function LiveMarketConsole() {
                 <p>
                   {latestHeadline
                     ? latestHeadline.headline
-                    : "No public catalysts in the latest completed snapshot."}
+                    : completePublicCoverage
+                      ? "No public catalysts detected in the latest covered window."
+                      : "Scanning public feeds for the latest catalyst."}
                 </p>
               )}
             </div>
@@ -871,6 +919,14 @@ export function LiveMarketConsole() {
             metric={metricByTicker.get(selected)}
             range={range}
             setRange={setRange}
+            onNavigate={(direction) => {
+              setSelected((currentTicker) => {
+                if (!currentTicker) return currentTicker;
+                const currentIndex = NEUROQUANT_100_UNIVERSE.indexOf(currentTicker);
+                const nextIndex = (currentIndex + direction + NEUROQUANT_100_UNIVERSE.length) % NEUROQUANT_100_UNIVERSE.length;
+                return NEUROQUANT_100_UNIVERSE[nextIndex];
+              });
+            }}
             onClose={closeChart}
           />
         )}
@@ -885,6 +941,7 @@ function ChartDialog({
   metric,
   range,
   setRange,
+  onNavigate,
   onClose,
 }: {
   ticker: UniverseTicker;
@@ -892,9 +949,17 @@ function ChartDialog({
   metric: StockCycleMetric | undefined;
   range: RangeKey;
   setRange: (range: RangeKey) => void;
+  onNavigate: (direction: -1 | 1) => void;
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const chartGlassRef = useLiquidGlass<HTMLElement>();
+  const [chartType, setChartType] = useState<"line" | "candles">("line");
+  const [showVolume, setShowVolume] = useState(true);
+  const [show50, setShow50] = useState(false);
+  const [show200, setShow200] = useState(false);
+  const [metricMode, setMetricMode] = useState(false);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const history = useQuery({
     queryKey: ["neuroquant", "history", ticker, range],
     queryFn: async (): Promise<HistoryResponse> => {
@@ -922,14 +987,23 @@ function ChartDialog({
         : "simulated";
   const chartCaption =
     points.length > 1
-      ? `${itemLabel(range)} historical prices · Yahoo Finance`
+      ? `${itemLabel(range)} historical prices · ${chartSource === "yahoo" ? "Yahoo Finance" : "simulated fallback"}`
       : quote?.source === "yahoo"
-        ? "Live quote sparkline · historical range unavailable"
-        : "Demo sparkline · historical feed unavailable";
+        ? "Live quote · no history for this range"
+        : "Simulated quote · history unavailable";
   const last = points.at(-1)?.close ?? quote?.price ?? 0;
   const first = points[0]?.close ?? quote?.prev_close ?? last;
   const change = first ? ((last - first) / first) * 100 : 0;
   const chartTitleId = `chart-title-${ticker.toLowerCase()}`;
+  const low = points.length ? Math.min(...points.map((point) => point.low)) : 0;
+  const high = points.length ? Math.max(...points.map((point) => point.high)) : 1;
+  const span = high - low || Math.max(0.01, high * 0.005);
+  const y = (value: number) => 18 + (1 - (value - low) / span) * 118;
+  const x = (index: number) => (index / Math.max(1, points.length - 1)) * 1000;
+  const maxVolume = Math.max(1, ...points.map((point) => point.volume));
+  const ma50 = movingAverage(points.map((point) => point.close), 50);
+  const ma200 = movingAverage(points.map((point) => point.close), 200);
+  const hoveredPoint = points[hoverIndex ?? points.length - 1];
 
   return (
     <div
@@ -939,7 +1013,8 @@ function ChartDialog({
       }}
     >
       <section
-        className="chart-dialog"
+        ref={chartGlassRef}
+        className="chart-dialog liquid-glass liquid-glass--modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby={chartTitleId}
@@ -949,10 +1024,12 @@ function ChartDialog({
       >
         <header className="chart-dialog-head">
           <div>
-            <span className="card-index">
+            <span className="card-index chart-source-line">
               PRICE HISTORY /{" "}
-              {points.length > 1
+              {points.length > 1 && chartSource === "yahoo"
                 ? "YAHOO FINANCE"
+                : points.length > 1
+                  ? "SIMULATED SERIES"
                 : quote?.source === "yahoo"
                   ? "LIVE QUOTE"
                   : "DEMO DATA"}
@@ -961,15 +1038,20 @@ function ChartDialog({
               {ticker} <span>· {TICKER_NAMES[ticker]}</span>
             </h2>
           </div>
-          <button ref={closeRef} className="chart-close" onClick={onClose} aria-label="Close chart">
-            ×
-          </button>
+          <div className="chart-dialog-actions">
+            <button className="chart-stepper" onClick={() => onNavigate(-1)} aria-label="Previous stock">‹</button>
+            <button className="chart-stepper" onClick={() => onNavigate(1)} aria-label="Next stock">›</button>
+            <button ref={closeRef} className="chart-close" onClick={onClose} aria-label="Close chart">×</button>
+          </div>
         </header>
         <div className="chart-summary">
-          <strong>{money.format(last)}</strong>
+          <strong>
+            {money.format(last)}
+            <small>LAST PRICE</small>
+          </strong>
           <span className={change >= 0 ? "positive-cell" : "negative-cell"}>
-            {change >= 0 ? "+" : ""}
-            {number.format(change)}%
+            <small>{itemLabel(range)} RETURN</small>
+            {change >= 0 ? "+" : ""}{number.format(change)}%
           </span>
           {metric && (
             <span className="chart-score">
@@ -989,13 +1071,43 @@ function ChartDialog({
             </button>
           ))}
         </div>
+        <div className="chart-tools" aria-label="Chart display controls">
+          <button className={!metricMode ? "active" : ""} onClick={() => setMetricMode(false)}>Price</button>
+          <button className={metricMode ? "active" : ""} onClick={() => setMetricMode(true)}>IFS / Z</button>
+          <button className={chartType === "line" ? "active" : ""} onClick={() => setChartType("line")}>Line</button>
+          <button className={chartType === "candles" ? "active" : ""} onClick={() => setChartType("candles")}>Candles</button>
+          <label><input type="checkbox" checked={showVolume} onChange={(event) => setShowVolume(event.target.checked)} /> Volume</label>
+          <label><input type="checkbox" checked={show50} onChange={(event) => setShow50(event.target.checked)} /> 50 DMA</label>
+          <label><input type="checkbox" checked={show200} onChange={(event) => setShow200(event.target.checked)} /> 200 DMA</label>
+        </div>
+        {metricMode && metric && (
+          <div className="chart-metric-strip">
+            <span>IFS <strong>{(metric.ifs / 100).toFixed(2)}</strong></span>
+            <span>Z-SCORE <strong>{number.format(metric.sigma)}</strong></span>
+            <span>Vₑ <strong>{number.format(metric.v_e)}σ</strong></span>
+            <span>NEWS / 10M <strong>{metric.news_count_10m}</strong></span>
+          </div>
+        )}
+        <div className="chart-plot-heading">
+          <span>PRICE ACTION <small>OHLCV</small></span>
+          <span className={`chart-feed-pill ${chartSource === "yahoo" ? "is-live" : "is-demo"}`}>
+            <i /> {chartSource === "yahoo" ? "LIVE MARKET DATA" : "SIMULATED HISTORY"}
+          </span>
+        </div>
         <div className="chart-plot" aria-busy={history.isFetching}>
-          {chartLine ? (
+          {!metricMode && chartLine ? (
             <svg
               viewBox="0 0 1000 190"
               role="img"
               aria-label={`${chartSource === "yahoo" ? "Historical" : "Demo"} ${itemLabel(range)} price chart for ${ticker}`}
               preserveAspectRatio="none"
+              onPointerMove={(event) => {
+                if (points.length < 2) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const index = Math.round(((event.clientX - rect.left) / rect.width) * (points.length - 1));
+                setHoverIndex(Math.max(0, Math.min(points.length - 1, index)));
+              }}
+              onPointerLeave={() => setHoverIndex(null)}
             >
               <defs>
                 <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
@@ -1003,26 +1115,55 @@ function ChartDialog({
                   <stop offset="1" stopColor="var(--lime)" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <path
-                d={`M ${chartLine.split(" ").join(" L ")} L 1000 190 L 0 190 Z`}
-                fill="url(#chart-fill)"
-              />
-              <polyline
-                points={chartLine}
-                fill="none"
-                stroke="var(--lime)"
-                strokeWidth="3"
-                vectorEffect="non-scaling-stroke"
-              />
+              {showVolume && points.map((point, index) => <rect key={`v-${point.time}`} x={x(index) - Math.max(1, 300 / points.length) / 2} y={186 - (point.volume / maxVolume) * 34} width={Math.max(1, 300 / points.length)} height={(point.volume / maxVolume) * 34} fill="rgba(204,255,0,.18)" />)}
+              {points.length > 1 && chartType === "line" && <>
+                <path d={`M ${chartLine.split(" ").join(" L ")} L 1000 148 L 0 148 Z`} fill="url(#chart-fill)" />
+                <polyline points={chartLine} fill="none" stroke="var(--lime)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+              </>}
+              {points.length < 2 && chartType === "line" && <polyline points={chartLine} fill="none" stroke="var(--lime)" strokeWidth="3" vectorEffect="non-scaling-stroke" />}
+              {chartType === "candles" && points.map((point, index) => {
+                const rising = point.close >= point.open;
+                const bodyTop = Math.min(y(point.open), y(point.close));
+                const bodyHeight = Math.max(1.5, Math.abs(y(point.open) - y(point.close)));
+                return <g key={`c-${point.time}`} className={rising ? "candle-up" : "candle-down"}>
+                  <line x1={x(index)} x2={x(index)} y1={y(point.high)} y2={y(point.low)} />
+                  <rect x={x(index) - Math.max(1, 260 / points.length) / 2} y={bodyTop} width={Math.max(1, 260 / points.length)} height={bodyHeight} />
+                </g>;
+              })}
+              {show50 && ma50.some(Number.isFinite) && <polyline points={ma50.map((value, index) => Number.isFinite(value) ? `${x(index)},${y(value)}` : "").filter(Boolean).join(" ")} fill="none" stroke="#10b981" strokeWidth="2" />}
+              {show200 && ma200.some(Number.isFinite) && <polyline points={ma200.map((value, index) => Number.isFinite(value) ? `${x(index)},${y(value)}` : "").filter(Boolean).join(" ")} fill="none" stroke="#60a5fa" strokeWidth="2" />}
+              {hoverIndex !== null && points.length > 1 && <line x1={x(hoverIndex)} x2={x(hoverIndex)} y1="8" y2="188" stroke="rgba(255,255,255,.65)" strokeDasharray="4 4" />}
             </svg>
           ) : (
             <div className="chart-empty">
-              {history.isLoading
-                ? "Loading price history…"
-                : "Historical price data is unavailable."}
+              {metricMode
+                ? metric ? "Cycle metrics are shown above. Historical metric series is not available." : "Metric series appears after the next completed scan."
+                : history.isLoading ? "Loading selected range…" : "No historical prices for this range."}
+            </div>
+          )}
+          {!metricMode && hoveredPoint && (
+            <div className="chart-hover-tooltip" aria-live="polite">
+              <span>{new Date(hoveredPoint.time * (hoveredPoint.time < 1e12 ? 1000 : 1)).toLocaleString()}</span>
+              <span>O {money.format(hoveredPoint.open)} · H {money.format(hoveredPoint.high)} · L {money.format(hoveredPoint.low)} · C {money.format(hoveredPoint.close)}</span>
+              <span>
+                VOL {hoveredPoint.volume ? number.format(hoveredPoint.volume) : "—"}
+                {Number.isFinite(ma50[hoverIndex ?? points.length - 1])
+                  ? ` · 50 DMA ${money.format(ma50[hoverIndex ?? points.length - 1])}`
+                  : ""}
+                {Number.isFinite(ma200[hoverIndex ?? points.length - 1])
+                  ? ` · 200 DMA ${money.format(ma200[hoverIndex ?? points.length - 1])}`
+                  : ""}
+              </span>
             </div>
           )}
         </div>
+        {points.length > 1 && (
+          <div className="chart-time-scale" aria-hidden="true">
+            <span>{new Date(points[0].time * (points[0].time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
+            <span>{new Date(points[Math.floor(points.length / 2)].time * (points[Math.floor(points.length / 2)].time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
+            <span>{new Date(points.at(-1)!.time * (points.at(-1)!.time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
+          </div>
+        )}
         <div className="chart-footer">
           <span>{chartCaption}</span>
           <span>
@@ -1033,7 +1174,7 @@ function ChartDialog({
         </div>
         {history.isError && (
           <p className="chart-error" role="status">
-            Could not retrieve this historical range. Showing the quote sparkline only; it does not
+            Historical data could not be loaded. The live quote remains available; it does not
             represent the selected period.
           </p>
         )}

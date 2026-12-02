@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLiquidGlass } from "@/hooks/useLiquidGlass";
+import { formatEasternTime } from "@/lib/format-time";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
 
@@ -105,6 +107,10 @@ export function LiveHeroTerminal({
   const [showFundamentals, setShowFundamentals] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const chartCardRef = useLiquidGlass<HTMLElement>();
+  const signalCardRef = useLiquidGlass<HTMLElement>();
+  const radarCardRef = useLiquidGlass<HTMLElement>();
+  const macroCardRef = useLiquidGlass<HTMLElement>();
   const dialogCloseRef = useRef<HTMLButtonElement>(null);
   const quote = prices?.quotes.find((item) => item.ticker === ticker);
   const metric = selectedMetric(telemetry, ticker);
@@ -144,7 +150,7 @@ export function LiveHeroTerminal({
           !normalizedSearch ||
           symbol.toLowerCase().includes(normalizedSearch) ||
           TICKER_NAMES[symbol].toLowerCase().includes(normalizedSearch),
-      ).slice(0, 8),
+      ),
     [normalizedSearch],
   );
 
@@ -175,12 +181,8 @@ export function LiveHeroTerminal({
   const selectedPoint =
     hoverIndex === null ? points.at(-1) : points[Math.min(hoverIndex, points.length - 1)];
   const metricTime = telemetry?.cycle_at
-    ? new Date(telemetry.cycle_at).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "Awaiting cycle";
+    ? formatEasternTime(telemetry.cycle_at, true)
+    : "Scanning";
   const pricePath = chartPointsPath(closes, 1000, 210, 12, 12);
   const minPrice = points.length ? Math.min(...points.map((point) => point.low)) : 0;
   const maxPrice = points.length ? Math.max(...points.map((point) => point.high)) : 1;
@@ -191,7 +193,9 @@ export function LiveHeroTerminal({
     .filter((stock) => stock.zero_news_anomaly || stock.v_e >= 3.5 || stock.ifs >= 85)
     .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e)
     .slice(0, 4);
-  const coverageReady = Boolean(telemetry?.coverage_complete && prices?.source !== "simulated");
+  const coverageReady = Boolean(
+    telemetry?.coverage_complete && prices && prices.source !== "simulated",
+  );
   const chartLoading = range !== "5s" && history.isFetching && !history.data;
   const inputMatches = pickerOpen && matches.length > 0;
 
@@ -230,7 +234,7 @@ export function LiveHeroTerminal({
       </div>
 
       <div className="hero-live-grid">
-        <section className="hero-chart-card" aria-labelledby="hero-chart-title">
+        <section ref={chartCardRef} className="hero-chart-card liquid-glass liquid-glass--hover" aria-labelledby="hero-chart-title">
           <div className="hero-chart-head">
             <div className="hero-ticker-picker">
               <label className="sr-only" htmlFor="hero-ticker-search">
@@ -253,7 +257,7 @@ export function LiveHeroTerminal({
                     setPickerOpen(false);
                   }
                 }}
-                placeholder="Search ticker or company"
+                placeholder="Search 100 stocks... ⌘K"
                 role="combobox"
                 aria-expanded={inputMatches}
                 aria-controls="hero-ticker-options"
@@ -261,27 +265,46 @@ export function LiveHeroTerminal({
                 autoComplete="off"
               />
               {inputMatches && (
-                <div
-                  className="hero-ticker-options"
-                  id="hero-ticker-options"
-                  role="listbox"
-                  aria-label="Matching stocks"
-                >
-                  {matches.map((symbol) => (
-                    <button
-                      key={symbol}
-                      role="option"
-                      aria-selected={symbol === ticker}
-                      onClick={() => {
-                        onSelectTicker(symbol);
-                        setSearch("");
-                        setPickerOpen(false);
-                      }}
-                    >
-                      <strong>{symbol}</strong>
-                      <span>{TICKER_NAMES[symbol]}</span>
-                    </button>
-                  ))}
+                <div className="hero-ticker-menu liquid-glass-menu">
+                  <div className="hero-ticker-menu-heading" aria-hidden="true">
+                    <span>{matches.length} STOCKS</span>
+                    <span>SCROLL TO BROWSE</span>
+                  </div>
+                  <div
+                    className="hero-ticker-options"
+                    id="hero-ticker-options"
+                    role="listbox"
+                    aria-label={`${matches.length} matching stocks`}
+                  >
+                    {matches.map((symbol) => {
+                      const matchQuote = prices?.quotes.find((item) => item.ticker === symbol);
+                      const matchMetric = selectedMetric(telemetry, symbol);
+                      const status = matchMetric?.zero_news_anomaly
+                        ? "bucket-one"
+                        : Math.abs(matchQuote?.change_pct ?? 0) >= 1
+                          ? "moderate"
+                          : "stagnant";
+                      return (
+                        <button
+                          key={symbol}
+                          role="option"
+                          aria-selected={symbol === ticker}
+                          onClick={() => {
+                            onSelectTicker(symbol);
+                            setSearch("");
+                            setPickerOpen(false);
+                          }}
+                        >
+                          <i className={`hero-picker-status ${status}`} />
+                          <strong>{symbol}</strong>
+                          <span>{TICKER_NAMES[symbol]}</span>
+                          <small>
+                            {matchQuote ? currency.format(matchQuote.price) : "—"} · {matchQuote ? `${matchQuote.change_pct >= 0 ? "+" : ""}${decimal.format(matchQuote.change_pct)}%` : "—"}
+                          </small>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -301,7 +324,7 @@ export function LiveHeroTerminal({
               >
                 {quote
                   ? `${quote.change_pct >= 0 ? "+" : ""}${decimal.format(quote.change_pct)}%`
-                  : "Price feed unavailable"}
+                  : "Price feed offline"}
                 <small> INTRADAY</small>
               </span>
             </div>
@@ -314,7 +337,7 @@ export function LiveHeroTerminal({
               <strong>
                 {quote
                   ? `${currency.format(quote.bid)} / ${currency.format(quote.ask)}`
-                  : "Awaiting quote"}
+                  : "Quote syncing"}
               </strong>
             </div>
           </div>
@@ -501,8 +524,7 @@ export function LiveHeroTerminal({
                   {currency.format(selectedPoint.close)}
                 </strong>
                 <span>
-                  Volume{" "}
-                  {selectedPoint.volume ? decimal.format(selectedPoint.volume) : "not supplied"}
+                  Vol {selectedPoint.volume ? decimal.format(selectedPoint.volume) : "—"}
                 </span>
               </div>
             )}
@@ -521,29 +543,31 @@ export function LiveHeroTerminal({
               {range === "5s"
                 ? "price snapshots refresh every 5s"
                 : history.data?.updated_at
-                  ? `updated ${new Date(history.data.updated_at).toLocaleTimeString()}`
+                  ? `updated ${formatEasternTime(history.data.updated_at)}`
                   : "loading source"}
             </span>
           </div>
           {history.isError && range !== "5s" && (
             <p className="hero-feed-note" role="status">
-              Historical provider is unavailable. The chart will use a clearly labeled deterministic
-              demo series when available.
+              Historical feed offline. A labeled simulated series will appear when available.
             </p>
           )}
         </section>
 
         <aside className="hero-insight-column">
-          <section className="hero-signal-card" aria-labelledby="hero-signal-title" id="anomalies">
+          <section ref={signalCardRef} className="hero-signal-card liquid-glass liquid-glass--hover" aria-labelledby="hero-signal-title" id="anomalies">
             <div className="hero-card-title">
               <span>SECTION 01 / SIGNAL TELEMETRY</span>
               <span className={coverageReady ? "coverage-badge live" : "coverage-badge"}>
-                {coverageReady ? "LIVE SNAPSHOT" : "AWAITING COVERAGE"}
+                {coverageReady ? "LIVE SNAPSHOT" : "CALIBRATING"}
               </span>
             </div>
             <h3 id="hero-signal-title">
               {ticker} <span>· {TICKER_NAMES[ticker]}</span>
             </h3>
+            <p className="hero-card-copy">
+              Tracking price momentum, flow pressure, and public catalysts.
+            </p>
             {metric ? (
               <>
                 <div className="hero-signal-grid">
@@ -572,7 +596,7 @@ export function LiveHeroTerminal({
                     <strong>{metric.news_count_4h}</strong>
                   </div>
                 </div>
-                <div className="hero-boardroom" id="boardroom">
+                <div className="hero-boardroom">
                   <div className="hero-boardroom-head">
                     <span>GAME-THEORY OUTLOOK</span>
                     <span>Cycle {metricTime}</span>
@@ -599,8 +623,7 @@ export function LiveHeroTerminal({
               </>
             ) : (
               <p className="hero-no-telemetry">
-                No completed cycle snapshot yet. Live prices are shown separately; analytics stay
-                blank until the full cycle finishes.
+                Calibrating against the latest market cycle. Live prices are shown above.
               </p>
             )}
             <button className="hero-fundamentals-button" onClick={() => setShowFundamentals(true)}>
@@ -608,12 +631,15 @@ export function LiveHeroTerminal({
             </button>
           </section>
 
-          <section className="hero-priority-card" aria-labelledby="hero-priority-title">
+          <section ref={radarCardRef} className="hero-priority-card liquid-glass liquid-glass--hover" aria-labelledby="hero-priority-title">
             <div className="hero-card-title">
               <span>PRIORITY RADAR</span>
-              <span>{coverageReady ? `${priority.length} ALERTS` : "SIGNALS PAUSED"}</span>
+              <span>{coverageReady ? `${priority.length} ALERTS` : "MONITORING 100 ASSETS"}</span>
             </div>
             <h3 id="hero-priority-title">High-priority alerts</h3>
+            <p className="hero-card-copy">
+              Flags threshold crossings without a clear public catalyst.
+            </p>
             {priority.length ? (
               <div className="hero-priority-list">
                 {priority.map((stock) => (
@@ -633,8 +659,8 @@ export function LiveHeroTerminal({
             ) : (
               <p className="hero-no-telemetry">
                 {coverageReady
-                  ? "No priority alerts in the latest completed cycle."
-                  : "Waiting for verified price and news coverage."}
+                  ? "No high-conviction outliers right now."
+                  : "Monitoring all 100 assets for threshold crossings."}
               </p>
             )}
             {metric?.latest_headlines?.length ? (
@@ -644,29 +670,38 @@ export function LiveHeroTerminal({
                   <a key={headline.url} href={headline.url} target="_blank" rel="noreferrer">
                     {headline.headline}
                     <small>
-                      {headline.channel} · {new Date(headline.timestamp_utc).toLocaleTimeString()}
+                      {headline.channel} · {formatEasternTime(headline.timestamp_utc)}
                     </small>
                   </a>
                 ))}
               </div>
             ) : null}
           </section>
-          <section className="hero-macro-card">
-            <span>MACRO REGIME</span>
+          <section ref={macroCardRef} className="hero-macro-card liquid-glass liquid-glass--hover">
+            <div className="hero-macro-head">
+              <span>MACRO REGIME</span>
+              <span className="hero-macro-status">
+                {coverageReady ? "LIVE" : "MONITORING"}
+              </span>
+            </div>
             {telemetry?.coverage_complete ? (
               <>
                 <strong>
-                  {telemetry.price_source === "simulated" ? "DEMO REGIME" : "COVERAGE COMPLETE"}
+                  {telemetry.price_source === "simulated"
+                    ? "SIMULATED BASELINE"
+                    : "MARKET SCAN COMPLETE"}
                 </strong>
                 <small>
-                  {telemetry.plugins_online}/{telemetry.plugins_total} signal channels ·{" "}
-                  {telemetry.stocks_scanned} stocks
+                  Tracks liquidity and cross-stock dispersion · {telemetry.plugins_online}/
+                  {telemetry.plugins_total} feeds · {telemetry.stocks_scanned} stocks
                 </small>
               </>
             ) : (
               <>
-                <strong>INSUFFICIENT COVERAGE</strong>
-                <small>Regime probabilities are withheld until feed coverage is complete.</small>
+                <strong>SCANNING MARKET BREADTH</strong>
+                <small>
+                  Tracks liquidity and cross-stock dispersion across the 100-stock universe.
+                </small>
               </>
             )}
           </section>
@@ -712,6 +747,7 @@ function FundamentalsDialog({
   const [search, setSearch] = useState<string>(ticker);
   const [pickerOpen, setPickerOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogGlassRef = useLiquidGlass<HTMLElement>();
   const fundamentals = useQuery({
     queryKey: ["neuroquant", "fundamentals", ticker],
     queryFn: async (): Promise<FundamentalsResponse> => {
@@ -737,25 +773,25 @@ function FundamentalsDialog({
   }, []);
   const data = fundamentals.data;
   const fields: [string, string][] = [
-    ["Market cap", data?.market_cap == null ? "Not reported" : currency.format(data.market_cap)],
+    ["Market cap", data?.market_cap == null ? "—" : currency.format(data.market_cap)],
     [
       "Current price",
-      data?.current_price == null ? "Not reported" : currency.format(data.current_price),
+      data?.current_price == null ? "—" : currency.format(data.current_price),
     ],
     [
       "52-week high",
-      data?.high_52_week == null ? "Not reported" : currency.format(data.high_52_week),
+      data?.high_52_week == null ? "—" : currency.format(data.high_52_week),
     ],
-    ["52-week low", data?.low_52_week == null ? "Not reported" : currency.format(data.low_52_week)],
-    ["P/E ratio", data?.pe_ratio == null ? "Not reported" : `${decimal.format(data.pe_ratio)}×`],
-    ["Book value", data?.book_value == null ? "Not reported" : currency.format(data.book_value)],
+    ["52-week low", data?.low_52_week == null ? "—" : currency.format(data.low_52_week)],
+    ["P/E ratio", data?.pe_ratio == null ? "—" : `${decimal.format(data.pe_ratio)}×`],
+    ["Book value", data?.book_value == null ? "—" : currency.format(data.book_value)],
     [
       "Dividend yield",
-      data?.dividend_yield == null ? "Not reported" : `${decimal.format(data.dividend_yield)}%`,
+      data?.dividend_yield == null ? "—" : `${decimal.format(data.dividend_yield)}%`,
     ],
-    ["ROCE", data?.roce == null ? "Not reported" : `${decimal.format(data.roce)}%`],
-    ["ROE", data?.roe == null ? "Not reported" : `${decimal.format(data.roe)}%`],
-    ["Face value", data?.face_value == null ? "Not reported" : currency.format(data.face_value)],
+    ["ROCE", data?.roce == null ? "—" : `${decimal.format(data.roce)}%`],
+    ["ROE", data?.roe == null ? "—" : `${decimal.format(data.roe)}%`],
+    ["Face value", data?.face_value == null ? "—" : currency.format(data.face_value)],
   ];
 
   return (
@@ -766,7 +802,8 @@ function FundamentalsDialog({
       }}
     >
       <section
-        className="fundamentals-dialog"
+        ref={dialogGlassRef}
+        className="fundamentals-dialog liquid-glass liquid-glass--modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="fundamentals-title"
@@ -834,11 +871,11 @@ function FundamentalsDialog({
         </div>
         {fundamentals.isLoading ? (
           <div className="fundamentals-loading" role="status">
-            Loading company profile…
+            Syncing company profile…
           </div>
         ) : fundamentals.isError ? (
           <div className="fundamentals-loading" role="status">
-            Company profile is temporarily unavailable. Price and signal data remain separate.
+            Company profile is offline. Live prices and signal data remain available separately.
           </div>
         ) : (
           <div className="fundamentals-grid">
@@ -852,8 +889,8 @@ function FundamentalsDialog({
         )}
         {data?.source === "demo-fallback" && (
           <p className="fundamentals-disclaimer">
-            Fallback values are deterministic illustrative estimates, not reported company
-            financials. Confirm figures against a primary filing before relying on them.
+            These deterministic fallback estimates are illustrative, not verified financials.
+            Confirm figures against a primary filing before relying on them.
           </p>
         )}
       </section>

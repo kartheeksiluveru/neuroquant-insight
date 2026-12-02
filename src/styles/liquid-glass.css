@@ -1,0 +1,394 @@
+/*!
+ * Liquid Glass — Apple-style frosted, refracting surfaces.
+ *
+ * This file is the CSS half of the effect: tint, rim, and the ambient backdrop
+ * the glass has something to show. The refraction half is a per-element SVG
+ * displacement filter — see ../assets/liquid-glass.directive.ts and
+ * ../references/refraction.md. Without it you still get a good frosted panel;
+ * without *this* you get nothing.
+ *
+ * Themes key off `data-theme` on <html>. Set it before first paint or the page
+ * flashes the wrong theme:
+ *
+ *   <script>
+ *     (function () {
+ *       var saved = localStorage.getItem('theme');
+ *       var dark = saved ? saved === 'dark'
+ *         : matchMedia('(prefers-color-scheme: dark)').matches;
+ *       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+ *     })();
+ *   </script>
+ *
+ * If you cannot run that script, the `@media (prefers-color-scheme: dark)`
+ * block near the bottom covers the no-attribute case. Using the script? Delete
+ * that block — it is a duplicate of the dark values, kept only for that case.
+ */
+
+/* ─────────────────────────────────────────────────────────
+   Theme-independent tokens
+   ───────────────────────────────────────────────────────── */
+:root {
+  --glass-radius: 12px;
+  --glass-radius-lg: 20px;
+  --glass-radius-full: 9999px;
+
+  --glass-duration: 180ms;
+  --glass-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ─────────────────────────────────────────────────────────
+   LIGHT (default)
+   ───────────────────────────────────────────────────────── */
+:root,
+html[data-theme='light'] {
+  color-scheme: light;
+
+  /* Tint: white → 70% gray, near-transparent. Colorless by design — the hue
+     comes through the panel from the backdrop, never from the tint. */
+  --glass-tint-top: rgba(255, 255, 255, 0.06);
+  --glass-tint-bottom: rgba(179, 179, 179, 0.06);
+  --glass-tint-top-hover: rgba(255, 255, 255, 0.11);
+  --glass-tint-bottom-hover: rgba(179, 179, 179, 0.11);
+
+  /* Rim: three inset highlights that read as a polished edge. */
+  --glass-rim-top: rgba(255, 255, 255, 0.55);
+  --glass-rim-hairline: rgba(255, 255, 255, 0.12);
+  --glass-rim-bottom: rgba(255, 255, 255, 0.06);
+
+  --glass-border: rgba(30, 33, 45, 0.12);
+  --glass-shadow: 0 10px 30px rgba(30, 33, 45, 0.1);
+
+  /* Menu tier — a wash of the app's overlay surface under heavy blur. */
+  --glass-menu-surface: #f6f7f9;
+  --glass-menu-shadow: 0 12px 32px rgba(20, 22, 30, 0.14),
+    0 4px 10px rgba(20, 22, 30, 0.07);
+
+  /* Modal tier — opaque frost so body text stays readable over a scrim.
+     Flips to dark in the dark theme for exactly the same reason. */
+  --glass-modal-tint: rgba(255, 255, 255, 0.44);
+  --glass-scrim: rgba(20, 22, 30, 0.35);
+
+  /* Page + ambient mesh. The glows are what the glass reflects; keep them
+     faint enough that content stays comfortable to read on top. */
+  --glass-page-bg: #e8eaef;
+  --glass-page-fg: #2b2f3a;
+  --glass-mesh-violet: rgba(139, 92, 246, 0.2);
+  --glass-mesh-pink: rgba(236, 72, 153, 0.16);
+  --glass-mesh-cyan: rgba(6, 182, 212, 0.14);
+  --glass-mesh-corner-top: rgba(79, 70, 229, 0.05);
+  --glass-mesh-corner-bottom: rgba(67, 56, 202, 0.06);
+}
+
+/* ─────────────────────────────────────────────────────────
+   DARK
+   ───────────────────────────────────────────────────────── */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Same colorless glass — only the frame around it changes. */
+  --glass-tint-top: rgba(255, 255, 255, 0.06);
+  --glass-tint-bottom: rgba(179, 179, 179, 0.06);
+  --glass-tint-top-hover: rgba(255, 255, 255, 0.11);
+  --glass-tint-bottom-hover: rgba(179, 179, 179, 0.11);
+
+  /* Brighter: in the dark the rim carries the edge on its own. */
+  --glass-rim-top: rgba(255, 255, 255, 0.5);
+  --glass-rim-hairline: rgba(255, 255, 255, 0.1);
+  --glass-rim-bottom: rgba(255, 255, 255, 0.06);
+
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+
+  --glass-menu-surface: #16161b;
+  --glass-menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+
+  --glass-modal-tint: rgba(0, 0, 0, 0.3);
+  --glass-scrim: rgba(0, 0, 0, 0.55);
+
+  /* Stronger glows: a near-black page gives the glass nothing to work with
+     otherwise. */
+  --glass-page-bg: #0a0a0c;
+  --glass-page-fg: #ededf0;
+  --glass-mesh-violet: rgba(139, 92, 246, 0.26);
+  --glass-mesh-pink: rgba(236, 72, 153, 0.2);
+  --glass-mesh-cyan: rgba(6, 182, 212, 0.18);
+  --glass-mesh-corner-top: rgba(99, 102, 241, 0.14);
+  --glass-mesh-corner-bottom: rgba(79, 70, 229, 0.3);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Ambient backdrop — required, not decoration.
+   Glass shows what is behind it; over a flat fill there is nothing to show
+   and the panel reads as a gray box. Put this on the page shell and check it
+   looks uneven *before* adding a single panel.
+   ───────────────────────────────────────────────────────── */
+.liquid-glass-backdrop {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-page-bg);
+  color: var(--glass-page-fg);
+}
+
+.liquid-glass-backdrop::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 32rem at 42% 38%, var(--glass-mesh-violet), transparent 60%),
+    radial-gradient(34rem 30rem at 62% 52%, var(--glass-mesh-pink), transparent 62%),
+    radial-gradient(38rem 34rem at 48% 66%, var(--glass-mesh-cyan), transparent 62%),
+    radial-gradient(60rem 40rem at 12% -10%, var(--glass-mesh-corner-top), transparent 60%),
+    radial-gradient(50rem 36rem at 95% 110%, var(--glass-mesh-corner-bottom), transparent 60%);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Panel tier — pair with the directive:
+   <div class="liquid-glass" appLiquidGlass>
+   ───────────────────────────────────────────────────────── */
+.liquid-glass {
+  position: relative;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 0 0 1px var(--glass-rim-hairline),
+    inset 0 -1px 0 var(--glass-rim-bottom);
+  /* Fallback for engines without SVG-referenced backdrop filters. Where the
+     directive runs it overwrites this property with `url(#…)`. */
+  backdrop-filter: blur(3px) saturate(125%);
+  -webkit-backdrop-filter: blur(3px) saturate(125%);
+}
+
+.liquid-glass--hover {
+  transition:
+    transform var(--glass-duration) var(--glass-ease),
+    box-shadow var(--glass-duration) var(--glass-ease),
+    background var(--glass-duration) var(--glass-ease);
+}
+
+.liquid-glass--hover:hover {
+  background: linear-gradient(
+    180deg,
+    var(--glass-tint-top-hover),
+    var(--glass-tint-bottom-hover)
+  );
+  transform: translateY(-2px);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Chip tier — CSS only, no directive.
+   Refraction bakes a canvas map per element, so it is priced per surface:
+   too expensive for things that appear by the dozen and too small to read
+   on them anyway.
+   ───────────────────────────────────────────────────────── */
+.liquid-glass-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-full);
+  background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+  backdrop-filter: blur(6px) saturate(125%);
+  -webkit-backdrop-filter: blur(6px) saturate(125%);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Menu tier — dropdowns, popovers, context menus. No directive.
+   Mostly blur with a wash of the overlay surface: a menu floats over
+   arbitrary page content, so its labels cannot depend on what is underneath.
+   ───────────────────────────────────────────────────────── */
+.liquid-glass-menu {
+  background: color-mix(in srgb, var(--glass-menu-surface) 55%, transparent);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-menu-shadow), inset 0 1px 0 var(--glass-rim-top);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Modal tier — `class="liquid-glass liquid-glass--modal"` + directive.
+   The frost layer sits over the tint (not instead of it) so the panel keeps
+   its glass character while body text stays readable over the scrim.
+   ───────────────────────────────────────────────────────── */
+.liquid-glass--modal {
+  border-radius: var(--glass-radius-lg);
+  background:
+    linear-gradient(180deg, var(--glass-modal-tint), var(--glass-modal-tint)),
+    linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+}
+
+.liquid-glass-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-scrim);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* ─────────────────────────────────────────────────────────
+   Fallback for apps that never set `data-theme`. Delete this block if you
+   ship the boot script in the header comment — the values duplicate the
+   `html[data-theme='dark']` block above.
+   ───────────────────────────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --glass-rim-top: rgba(255, 255, 255, 0.5);
+    --glass-rim-hairline: rgba(255, 255, 255, 0.1);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+
+    --glass-menu-surface: #16161b;
+    --glass-menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.55),
+      0 4px 12px rgba(0, 0, 0, 0.35);
+
+    --glass-modal-tint: rgba(0, 0, 0, 0.3);
+    --glass-scrim: rgba(0, 0, 0, 0.55);
+
+    --glass-page-bg: #0a0a0c;
+    --glass-page-fg: #ededf0;
+    --glass-mesh-violet: rgba(139, 92, 246, 0.26);
+    --glass-mesh-pink: rgba(236, 72, 153, 0.2);
+    --glass-mesh-cyan: rgba(6, 182, 212, 0.18);
+    --glass-mesh-corner-top: rgba(99, 102, 241, 0.14);
+    --glass-mesh-corner-bottom: rgba(79, 70, 229, 0.3);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   Reduced motion
+   ───────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass--hover {
+    transition-duration: 0.01ms;
+  }
+  .liquid-glass--hover:hover {
+    transform: none;
+  }
+}
+
+/* NeuroQuant's dark glass uses its existing lime/emerald ambient palette. */
+html[data-theme='dark'] {
+  --glass-page-bg: #000000;
+  --glass-page-fg: #e7e8e4;
+  --glass-mesh-violet: rgba(204, 255, 0, 0.105);
+  --glass-mesh-pink: rgba(16, 185, 129, 0.09);
+  --glass-mesh-cyan: rgba(204, 255, 0, 0.045);
+  --glass-mesh-corner-top: rgba(16, 185, 129, 0.035);
+  --glass-mesh-corner-bottom: rgba(204, 255, 0, 0.08);
+  --glass-modal-tint: rgba(8, 9, 9, 0.76);
+  --glass-scrim: rgba(0, 0, 0, 0.68);
+}
+
+.topbar.liquid-glass .nav-links {
+  border-color: transparent;
+  background: transparent;
+}
+.hero-chart-card.liquid-glass { border-radius: 22px; }
+.universe-panel.liquid-glass, .signal-panel.liquid-glass { border-radius: 20px; }
+.universe-panel.liquid-glass .universe-table th { background: transparent; }
+.signal-panel.liquid-glass .threshold-summary { border-color: rgba(255, 255, 255, 0.06); background: transparent; }
+.signal-panel.liquid-glass .threshold-rule-summary { padding: 12px 0; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.07); background: transparent; }
+.wire-terminal.liquid-glass { border-radius: 18px; }
+.chart-dialog.liquid-glass--modal { border-radius: 26px; }
+.chart-dialog.liquid-glass--modal::before { z-index: 1; }
+.fundamentals-dialog.liquid-glass--modal { border-radius: 24px; }
+.fundamentals-dialog.liquid-glass--modal .fundamentals-field {
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  background: transparent;
+}
+.wire-plugin.liquid-glass-chip .wire-count { background: transparent; }
+.hero-signal-card.liquid-glass .hero-signal-grid > div,
+.hero-priority-card.liquid-glass .hero-priority-list button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.hero-signal-card.liquid-glass .hero-signal-grid > div {
+  padding: 9px 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-signal-card.liquid-glass .hero-signal-grid > div:nth-child(odd) {
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-signal-card.liquid-glass .hero-signal-grid > div:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+.hero-priority-card.liquid-glass .hero-priority-list button + button {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-card-copy {
+  margin: 7px 0 0;
+  color: rgba(231, 232, 228, 0.5);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.hero-priority-card .hero-priority-list { margin-top: 12px; }
+.hero-macro-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hero-macro-status {
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--glass-radius-full);
+  color: rgba(231, 232, 228, 0.6);
+  font: 7px var(--mono);
+  letter-spacing: 0.08em;
+}
+.hero-macro-card > strong { display: block; margin-top: 13px; color: #e7e8e4; font: 11px var(--mono); }
+.hero-macro-card > small { display: block; margin-top: 7px; color: rgba(231, 232, 228, 0.48); font: 9px/1.55 var(--sans); }
+.hero-chart-tooltip { font-variant-numeric: tabular-nums; line-height: 1.55; }
+.hero-chart-tooltip strong { display: block; font-weight: 500; letter-spacing: 0.015em; }
+.hero-signal-card h3, .hero-priority-card h3 { margin-bottom: 0; }
+.deep-dive-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.asset-deep-dive.liquid-glass .deep-dive-card,
+.asset-deep-dive.liquid-glass .deep-dive-lower > div {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.asset-deep-dive.liquid-glass .deep-dive-grid > article {
+  min-width: 0;
+  padding: 14px 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.asset-deep-dive.liquid-glass .deep-dive-grid > article + article { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.asset-deep-dive.liquid-glass .deep-dive-grid > article > strong { display: block; margin: 9px 0; color: #e7e8e4; font: 13px var(--mono); }
+.asset-deep-dive.liquid-glass .deep-dive-grid > article > p { color: rgba(231, 232, 228, 0.48); font: 9px/1.5 var(--sans); }
+.asset-deep-dive.liquid-glass .deep-dive-card + .deep-dive-card,
+.asset-deep-dive.liquid-glass .deep-dive-lower > div + div {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.deep-dive-lower { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.deep-dive-regime, .deep-dive-headlines { min-width: 0; padding: 4px 12px; }
+.deep-dive-regime > p, .deep-dive-headlines > p { color: rgba(231, 232, 228, 0.48); font-size: 10px; line-height: 1.55; }
+.deep-dive-headlines { display: grid; gap: 9px; align-content: start; }
+.deep-dive-headlines > a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: inherit; text-decoration: none; }
+.deep-dive-headlines > a span, .deep-dive-headlines > a time { color: rgba(231, 232, 228, 0.43); font: 8px var(--mono); }
+.deep-dive-headlines > a strong { overflow: hidden; font-size: 10px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.deep-dive-regime .regime-values { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: rgba(231, 232, 228, 0.5); font: 8px var(--mono); }
+.deep-dive-prob-bar { display: flex; height: 6px; overflow: hidden; margin-top: 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); }
+.deep-dive-prob-bar i:nth-child(1) { background: #ccff00; }
+.deep-dive-prob-bar i:nth-child(2) { background: #8a8d88; }
+.deep-dive-prob-bar i:nth-child(3) { background: #ef4444; }
+@media (max-width: 680px) {
+  .deep-dive-lower { grid-template-columns: minmax(0, 1fr); }
+  .asset-deep-dive.liquid-glass .deep-dive-lower > div + div { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); border-left: 0; }
+  .deep-dive-headlines > a { grid-template-columns: 1fr auto; }
+  .deep-dive-headlines > a strong { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+}

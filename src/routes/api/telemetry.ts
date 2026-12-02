@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/telemetry")({
             headers: { "Cache-Control": "s-maxage=30, stale-while-revalidate=60" },
           });
         } catch {
-          return Response.json({ error: "Telemetry is temporarily unavailable" }, { status: 503 });
+          return Response.json({ error: "Telemetry feed unavailable" }, { status: 503 });
         }
       },
     },

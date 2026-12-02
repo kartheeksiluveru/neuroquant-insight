@@ -1,0 +1,46 @@
+name: NeuroQuant 10 minute cycle
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: neuroquant-10m-cycle
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger the market cycle
+        env:
+          APP_URL: ${{ secrets.NEUROQUANT_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_URL}" || -z "${CRON_SECRET}" ]]; then
+            echo "Set NEUROQUANT_APP_URL and CRON_SECRET in repository Actions secrets."
+            exit 1
+          fi
+
+          app_url="${APP_URL%/}"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --output "$response_file" \
+            --write-out '%{http_code}' --max-time 35 --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "${app_url}/api/cycle/10m")"
+
+          if [[ "$status" == "409" ]]; then
+            echo "A cycle is already running; skipping this scheduled trigger."
+            exit 0
+          fi
+          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+            cat "$response_file"
+            echo "Cycle endpoint returned HTTP ${status}."
+            exit 1
+          fi
+          cat "$response_file"
