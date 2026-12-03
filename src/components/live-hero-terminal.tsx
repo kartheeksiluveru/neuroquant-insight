@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
+import { TELEMETRY_THRESHOLDS } from "@/lib/telemetry-config";
 import { formatEasternTime } from "@/lib/format-time";
+import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
 
@@ -159,8 +160,9 @@ export function LiveHeroTerminal({
   const points = useMemo(() => {
     if (range === "5s") {
       const spark = quote?.spark ?? [];
+      const endTime = Date.parse(quote?.asOfUtc ?? quote?.updated_at ?? "1970-01-01T00:00:00.000Z");
       return spark.map((close, index) => ({
-        time: Date.now() - (spark.length - index) * 5_000,
+        time: endTime - (spark.length - index - 1) * 300_000,
         open: close,
         high: close,
         low: close,
@@ -169,7 +171,7 @@ export function LiveHeroTerminal({
       }));
     }
     return history.data?.points ?? [];
-  }, [history.data?.points, quote?.spark, range]);
+  }, [history.data?.points, quote?.asOfUtc, quote?.spark, quote?.updated_at, range]);
   const closes = points.map((point) => point.close);
   const high = points.length ? Math.max(...points.map((point) => point.high)) : (quote?.price ?? 0);
   const low = points.length ? Math.min(...points.map((point) => point.low)) : (quote?.price ?? 0);
@@ -192,8 +194,8 @@ export function LiveHeroTerminal({
   const candleX = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 1000 : 0);
   const candleY = (value: number) => 12 + (1 - (value - minPrice) / priceSpan) * 186;
   const priority = (telemetry?.stocks ?? [])
-    .filter((stock) => stock.zero_news_anomaly || stock.v_e >= 3.5 || stock.ifs >= 85)
-    .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e)
+    .filter((stock) => stock.bucket === "UNUSUAL" || stock.zero_news_anomaly || stock.v_e >= TELEMETRY_THRESHOLDS.veAnomaly || stock.ifs >= TELEMETRY_THRESHOLDS.ifsAnomaly)
+    .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e || b.ifs - a.ifs)
     .slice(0, 4);
   const coverageReady = Boolean(
     telemetry?.coverage_complete && prices && prices.source !== "simulated",
@@ -215,20 +217,16 @@ export function LiveHeroTerminal({
             <em>beneath the move.</em>
           </h1>
           <p>
-            Live price action, cycle telemetry, and public catalysts across the covered 100-stock
+            Price action, cycle telemetry, and public catalysts across the covered 100-stock
             universe.
           </p>
         </div>
         <div className="hero-live-badges" aria-live="polite">
           <span
-            className={prices?.source === "simulated" ? "source-badge demo" : "source-badge live"}
+            className={prices?.dataMode === "LIVE" ? "source-badge live" : "source-badge demo"}
           >
             <i />{" "}
-            {prices?.source === "simulated"
-              ? "DEMO DATA"
-              : prices?.source === "mixed"
-                ? "MIXED FEED"
-                : "LIVE YAHOO FINANCE"}
+            {prices?.dataMode === "SIMULATED_SANDBOX" ? "SANDBOX DATA" : prices?.dataMode === "LAST_CLOSE" ? "LAST CLOSE" : prices?.dataMode === "LIVE" ? "LIVE QUOTES" : prices?.dataMode === "DELAYED" ? "DELAYED DATA" : "CONNECTING"}
           </span>
           <span className="market-status">
             <i /> {prices?.market_status ?? "CONNECTING"}
@@ -539,7 +537,7 @@ export function LiveHeroTerminal({
                 <span>
                   {new Date(
                     selectedPoint.time * (selectedPoint.time < 1e12 ? 1000 : 1),
-                  ).toLocaleString()}
+                  ).toLocaleString("en-US", { timeZone: "UTC" })}
                 </span>
                 <strong>
                   O {currency.format(selectedPoint.open)} · H {currency.format(selectedPoint.high)}{" "}
@@ -604,7 +602,7 @@ export function LiveHeroTerminal({
                   </div>
                   <div>
                     <span>INFORMED FLOW</span>
-                    <strong>{(metric.ifs / 100).toFixed(2)}</strong>
+                    <strong>{metric.ifs.toFixed(2)}</strong>
                   </div>
                   <div>
                     <span>EPSILON</span>
@@ -619,6 +617,14 @@ export function LiveHeroTerminal({
                     <strong>{metric.news_count_4h}</strong>
                   </div>
                 </div>
+                <div className={`hero-causal-status status-${(metric.causal_status ?? "BASELINE").toLowerCase()}`} role="status">
+                  <span>{(metric.causal_status ?? "BASELINE").replaceAll("_", " ")}</span>
+                  {metric.causal_status === "DARK_HORSE_NO_MATCH" && <small>No matched catalysts in the last 4 hours.</small>}
+                </div>
+                {metric.latest_headlines.length > 0 && <div className="hero-matched-headlines">
+                  <span>MATCHED HEADLINES &amp; POLICIES</span>
+                  {metric.latest_headlines.slice(0, 3).map(item => <a key={`${item.url}-${item.timestamp_utc}`} href={item.url} target="_blank" rel="noopener noreferrer"><b>{item.publisher ?? item.channel.toUpperCase()}</b><span>{item.headline}</span></a>)}
+                </div>}
                 <div className="hero-boardroom">
                   <div className="hero-boardroom-head">
                     <span>GAME-THEORY OUTLOOK</span>
@@ -671,7 +677,7 @@ export function LiveHeroTerminal({
                     <span>
                       {stock.zero_news_anomaly
                         ? "ZERO-CATALYST MOVE"
-                        : stock.ifs >= 85
+                        : stock.ifs >= TELEMETRY_THRESHOLDS.ifsAnomaly
                           ? "HIGH INFORMED FLOW"
                           : "VOLATILITY ALERT"}
                     </span>
@@ -891,7 +897,7 @@ function FundamentalsDialog({
               : "DEMO FALLBACK · INDICATIVE ONLY"}
           </span>
           {data?.updated_at && (
-            <small>Updated {new Date(data.updated_at).toLocaleString()}</small>
+            <small>Updated {new Date(data.updated_at).toLocaleString("en-US", { timeZone: "UTC" })} UTC</small>
           )}
         </div>
         {fundamentals.isLoading ? (

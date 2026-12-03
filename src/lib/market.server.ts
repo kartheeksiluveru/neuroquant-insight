@@ -1,6 +1,7 @@
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, fromYahooSymbol, yahooSymbol, type UniverseTicker } from "./universe";
 import { computeStockMetric, getMarketSession, type CycleSnapshot, type LivePricesResponse, type LiveQuote, type PriceSource, type StockCycleMetric } from "./market";
 import { getNewsStream } from "./news-plugins.server";
+import { validateQuote } from "./quote-validator";
 
 const CHUNK_SIZE = 20;
 const PRICE_TTL_MS = 5_000;
@@ -9,6 +10,7 @@ const CYCLE_TTL_MS = 600_000;
 let priceCache: { until: number; data: LivePricesResponse } | undefined;
 let pricePending: Promise<LivePricesResponse> | undefined;
 let cycleCache: { until: number; data: CycleSnapshot } | undefined;
+const lastAcceptedPrice = new Map<UniverseTicker, number>();
 
 function fallbackQuote(ticker: UniverseTicker, nowIso: string): LiveQuote {
   let hash = 2166136261;
@@ -33,6 +35,7 @@ function fallbackQuote(ticker: UniverseTicker, nowIso: string): LiveQuote {
     spark,
     source: "simulated",
     updated_at: nowIso,
+    asOfUtc: nowIso,
   };
 }
 
@@ -44,7 +47,7 @@ async function fetchYahooChunk(tickers: UniverseTicker[], nowIso: string): Promi
     headers: { "User-Agent": "Mozilla/5.0 (compatible; NeuroQuant/1.0)", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`Yahoo spark ${res.status}`);
-  const json = (await res.json()) as Record<string, { close?: (number | null)[]; chartPreviousClose?: number; symbol?: string }>;
+  const json = (await res.json()) as Record<string, { close?: (number | null)[]; timestamp?: number[]; chartPreviousClose?: number; symbol?: string }>;
   const out = new Map<UniverseTicker, LiveQuote>();
   for (const [sym, entry] of Object.entries(json)) {
     if (!entry || !Array.isArray(entry.close)) continue;
@@ -54,6 +57,9 @@ async function fetchYahooChunk(tickers: UniverseTicker[], nowIso: string): Promi
     if (!closes.length) continue;
     const price = Math.round((closes[closes.length - 1] ?? 0) * 100) / 100;
     const prev_close = Math.round((entry.chartPreviousClose ?? closes[0] ?? price) * 100) / 100;
+    const timestamp = entry.timestamp?.at(-1);
+    const asOfUtc = typeof timestamp === "number" ? new Date(timestamp * 1000).toISOString() : "";
+    if (!validateQuote({ price, prev_close, asOfUtc }, lastAcceptedPrice.get(ticker)).ok) continue;
     const change_pct = prev_close > 0 ? Math.round(((price - prev_close) / prev_close) * 10000) / 100 : 0;
     const spread = Math.max(0.01, Math.round(price * 0.0003 * 100) / 100);
     out.set(ticker, {
@@ -67,7 +73,9 @@ async function fetchYahooChunk(tickers: UniverseTicker[], nowIso: string): Promi
       spark: closes.slice(-24).map(v => Math.round(v * 100) / 100),
       source: "yahoo",
       updated_at: nowIso,
+      asOfUtc,
     });
+    lastAcceptedPrice.set(ticker, price);
   }
   return out;
 }
@@ -105,6 +113,8 @@ export async function getLivePrices(): Promise<LivePricesResponse> {
         market_status: session.market_status,
         updated_at: nowIso,
         active_alerts,
+        dataMode: source === "simulated" ? "SIMULATED_SANDBOX" : source !== "yahoo" ? "DELAYED" : !session.market_open ? "LAST_CLOSE" :
+          quotes.every(q => Date.now() - Date.parse(q.asOfUtc ?? q.updated_at) <= 60_000) ? "LIVE" : "DELAYED",
       };
       priceCache = { until: Date.now() + PRICE_TTL_MS, data };
       return data;

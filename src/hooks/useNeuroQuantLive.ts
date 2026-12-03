@@ -24,7 +24,8 @@ function seededQuote(ticker: UniverseTicker): LiveQuote {
     ask: Math.round((price + price * 0.0003) * 100) / 100,
     spark,
     source: "simulated",
-    updated_at: new Date().toISOString(),
+    updated_at: new Date(0).toISOString(),
+    asOfUtc: new Date(0).toISOString(),
   };
 }
 
@@ -36,6 +37,7 @@ const fallbackPrices: LivePricesResponse = {
   market_status: "CLOSED",
   updated_at: new Date(0).toISOString(),
   active_alerts: 0,
+  dataMode: "SIMULATED_SANDBOX",
 };
 
 export function useNeuroQuantLive(paused: boolean) {
@@ -102,7 +104,7 @@ export function fallbackMetric(quote: LiveQuote): StockCycleMetric {
     change_pct: quote.change_pct,
     v_e: Math.max(0.8, Math.round((Math.abs(quote.change_pct) * 0.7 + 1.1) * 100) / 100),
     epsilon: Math.max(0, Math.round((Math.abs(quote.change_pct) - 0.5) * 100) / 100),
-    ifs: Math.min(99, Math.max(12, Math.round(35 + Math.abs(sigma) * 14))),
+    ifs: Math.min(0.99, Math.max(0.12, Math.round((0.35 + Math.abs(sigma) * 0.14) * 100) / 100)),
     i_p: 0.88,
     boardroom_prob: { bull: 42, neutral: 29, bear: 29 },
     sigma,
@@ -115,5 +117,7 @@ export function fallbackMetric(quote: LiveQuote): StockCycleMetric {
     sentiment_score: 0,
     latest_headlines: [],
     zero_news_anomaly: false,
+    bucket: "MODERATE",
+    causal_status: "FEED_UNAVAILABLE",
   };
 }

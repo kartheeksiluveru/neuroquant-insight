@@ -2108,6 +2108,17 @@ button { color: inherit; cursor: pointer; }
 .hero-boardroom-bar i:nth-child(3) { background: #ff8178; }
 .hero-boardroom-labels { display: flex; justify-content: space-between; gap: 4px; margin-top: 7px; color: rgba(231,232,228,.52); font: 7px var(--mono); }
 .hero-coverage-foot, .hero-no-telemetry { margin: 10px 0 0; color: rgba(231,232,228,.4); font-size: 9px; line-height: 1.5; }
+.hero-causal-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 9px 11px; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.035); color: #cbd2cd; font: 9px var(--mono); letter-spacing: .08em; }
+.hero-causal-status small { color: rgba(231,232,228,.64); font: 10px var(--sans); letter-spacing: 0; }
+.hero-causal-status.status-news_match, .hero-causal-status.status-policy_match { border-color: rgba(16,185,129,.26); color: #6ee7b7; }
+.hero-causal-status.status-dark_horse_no_match { border-color: rgba(204,255,0,.32); color: #ccff00; }
+.hero-causal-status.status-feed_unavailable { color: #a1a1aa; }
+.hero-matched-headlines { display: grid; gap: 7px; margin-top: 12px; }
+.hero-matched-headlines > span { color: rgba(231,232,228,.48); font: 8px var(--mono); letter-spacing: .1em; }
+.hero-matched-headlines a { display: grid; gap: 4px; padding: 9px 10px; border: 1px solid rgba(255,255,255,.08); border-radius: 9px; background: rgba(255,255,255,.025); color: #d7dcd8; text-decoration: none; }
+.hero-matched-headlines a:hover { border-color: rgba(204,255,0,.28); background: rgba(204,255,0,.035); }
+.hero-matched-headlines b { color: #a3e635; font: 8px var(--mono); }
+.hero-matched-headlines a span { font-size: 11px; line-height: 1.45; }
 .hero-fundamentals-button { display: flex; justify-content: space-between; width: 100%; margin-top: 12px; padding: 10px 0 0; color: var(--lime); border-top: 1px solid rgba(255,255,255,.08); }
 .hero-priority-list { display: grid; gap: 4px; margin-top: 10px; }
 .hero-priority-list button { display: grid; grid-template-columns: 55px 1fr auto; align-items: center; gap: 7px; padding: 9px 7px; color: rgba(231,232,228,.58); text-align: left; background: rgba(255,255,255,.025); border: 0; cursor: pointer; font: 8px var(--mono); }
@@ -2849,7 +2860,6 @@ button { color: inherit; cursor: pointer; }
   .fundamentals-grid { grid-template-columns: minmax(0,1fr); }
 }
 
-
 /* Hero chart: restrained emerald/coral candles with a softly lit trading canvas. */
 .hero-chart-plot {
   min-height: 0;
@@ -2985,3 +2995,4 @@ button { color: inherit; cursor: pointer; }
   .nq-mark-ring-base, .nq-mark-ring-orbit, .nq-mark-bars, .nq-mark-trend, .nq-mark-node { animation: none; }
   .brand:hover .brand-symbol { transform: none; }
 }
+

@@ -1,7 +1,9 @@
 import type { ChannelId, NewsItem } from "./news";
 import { TICKER_NAMES, type UniverseTicker } from "./universe";
+import { classifyTelemetryBucket, type TelemetryBucket } from "./telemetry-config";
 
 export type PriceSource = "yahoo" | "mixed" | "simulated";
+export type DataMode = "LIVE" | "DELAYED" | "LAST_CLOSE" | "SIMULATED_SANDBOX";
 export type MarketStatus = "OPEN" | "PRE-MARKET" | "AFTER-HOURS" | "CLOSED";
 
 export interface LiveQuote {
@@ -15,6 +17,7 @@ export interface LiveQuote {
   spark: number[];
   source: "yahoo" | "simulated";
   updated_at: string;
+  asOfUtc?: string;
 }
 
 export interface LivePricesResponse {
@@ -24,6 +27,7 @@ export interface LivePricesResponse {
   market_status: MarketStatus;
   updated_at: string;
   active_alerts: number;
+  dataMode?: DataMode;
 }
 
 export interface StockHeadlineRef {
@@ -31,7 +35,10 @@ export interface StockHeadlineRef {
   url: string;
   channel: ChannelId;
   timestamp_utc: string;
+  publisher?: string;
+  impact_matches?: NewsItem["impact_matches"];
 }
+export type CausalStatus = "FEED_UNAVAILABLE" | "POLICY_MATCH" | "NEWS_MATCH" | "DARK_HORSE_NO_MATCH" | "BASELINE";
 
 export interface StockCycleMetric {
   ticker: UniverseTicker;
@@ -53,6 +60,8 @@ export interface StockCycleMetric {
   sentiment_score: number;
   latest_headlines: StockHeadlineRef[];
   zero_news_anomaly: boolean;
+  bucket?: TelemetryBucket;
+  causal_status?: CausalStatus;
 }
 
 export interface CycleSnapshot {
@@ -130,7 +139,7 @@ export function computeStockMetric(
   const expectedFromNews = Math.min(3.5, items4h.length * 0.35 + networks.length * 0.25);
   const epsilon = round(Math.max(0, absMove - expectedFromNews), 2);
   const sigma = round((quote.change_pct / Math.max(0.85, v_e * 0.65)), 2);
-  const ifs = Math.min(99, Math.max(12, Math.round(35 + Math.abs(sigma) * 14 + networks.length * 6)));
+  const ifs = Math.min(0.99, Math.max(0.12, Math.round((0.35 + Math.abs(sigma) * 0.14 + networks.length * 0.06) * 100) / 100));
   const i_p = round(Math.max(0.15, Math.min(0.98, 0.88 - Math.min(0.6, variance * 1200))), 2);
 
   const directionalBias = Math.max(-0.35, Math.min(0.35, quote.change_pct * 0.06 + sentiment * 0.2));
@@ -141,7 +150,7 @@ export function computeStockMetric(
   const zero_news_anomaly =
     quote.source === "yahoo" &&
     coverageComplete &&
-    Math.abs(sigma) > 3 &&
+    (v_e >= 3 || ifs >= 0.75) &&
     items4h.length === 0;
 
   return {
@@ -167,7 +176,11 @@ export function computeStockMetric(
       url: i.url,
       channel: i.channel,
       timestamp_utc: i.timestamp_utc,
+      ...(i.publisher ? { publisher: i.publisher } : {}),
+      ...(i.impact_matches ? { impact_matches: i.impact_matches } : {}),
     })),
     zero_news_anomaly,
+    bucket: classifyTelemetryBucket(v_e, ifs),
+    causal_status: !coverageComplete ? "FEED_UNAVAILABLE" : items4h.some(i => i.channel === "sec" || i.channel === "centralbank" || i.impact_matches?.some(match => match.layer === "POLICY_EXPERIMENTAL")) ? "POLICY_MATCH" : items4h.length > 0 ? "NEWS_MATCH" : zero_news_anomaly ? "DARK_HORSE_NO_MATCH" : "BASELINE",
   };
 }

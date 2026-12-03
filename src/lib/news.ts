@@ -19,12 +19,13 @@ export const NEUROQUANT_UNIVERSE: readonly string[] = NEUROQUANT_100_UNIVERSE;
 const AMBIGUOUS_SINGLE_LETTER = new Set(["C", "T", "V"]);
 export interface NewsItem {
   id: string; channel: ChannelId; headline: string; url: string; timestamp_utc: string;
-  matched_tickers: string[]; urgency_tag: string; sentiment_score: number;
+  matched_tickers: string[]; urgency_tag: string; sentiment_score: number; publisher?: string;
+  impact_matches?: { ticker: string; layer: "DIRECT_ALIAS" | "POLICY_EXPERIMENTAL"; rulePriority: number; direction: "TAILWIND" | "HEADWIND" | "UNSPECIFIED" }[];
   channels: ChannelId[]; networks: string[]; channel_consensus_count: number;
 }
 export interface PluginHealth { channel: ChannelId; status: "ONLINE" | "DEGRADED"; count: number; detail: string }
 export interface VolatilitySignal { ticker: string; sigma: number }
-export interface NewsStream { items: NewsItem[]; headline_coverage: Pick<NewsItem, "channels" | "matched_tickers">[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
+export interface NewsStream { items: NewsItem[]; headline_coverage: Pick<NewsItem, "channels" | "matched_tickers">[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; last_successful_fetch_utc?: string | null; healthy_sources_count?: number; total_sources_count?: number; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
 export function matchTickers(headline: string) {
   const upper = headline.toUpperCase();
   return NEUROQUANT_100_UNIVERSE.filter((ticker: UniverseTicker) => {
@@ -52,6 +53,7 @@ export function deduplicateNews(items: NewsItem[]) {
     existing.channels = [...new Set([...existing.channels, ...item.channels])];
     existing.networks = [...new Set([...existing.networks, ...item.networks])];
     existing.matched_tickers = [...new Set([...existing.matched_tickers, ...item.matched_tickers])];
+    existing.impact_matches = [...(existing.impact_matches ?? []), ...(item.impact_matches ?? [])].filter((match, index, all) => all.findIndex(candidate => candidate.ticker === match.ticker && candidate.layer === match.layer) === index);
     existing.channel_consensus_count = existing.networks.length;
     if (existing.channel_consensus_count >= 3) existing.urgency_tag = "HIGH_VELOCITY_CATALYST";
   }

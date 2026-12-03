@@ -1,20 +1,29 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
-import { CHANNELS, deduplicateNews, matchTickers, newsVelocity, type ChannelId, type NewsItem, type NewsStream, type PluginHealth } from "./news";
+import { CHANNELS, deduplicateNews, newsVelocity, type ChannelId, type NewsItem, type NewsStream, type PluginHealth } from "./news";
+import { linkNewsImpact } from "./news-impact-linker";
 
 const parser = new XMLParser({ ignoreAttributes: false, processEntities: true });
 const array = (value: unknown): unknown[] => value == null ? [] : Array.isArray(value) ? value : [value];
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" ? value as Record<string, unknown> : {};
-const text = (value: unknown): string => typeof value === "string" || typeof value === "number" ? String(value) : text(record(value)["#text"]);
+const text = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  const nested = record(value)["#text"];
+  return typeof nested === "string" || typeof nested === "number" ? String(nested) : "";
+};
 function normalize(channel: ChannelId, network: string, headline: string, url: string, date: string, sentiment = 0): NewsItem | null {
   const timestamp = Date.parse(date);
-  if (!headline || !Number.isFinite(timestamp) || !/^https?:\/\//.test(url)) return null;
+  let parsedUrl: URL;
+  try { parsedUrl = new URL(url); } catch { return null; }
+  const now = Date.now();
+  if (!headline || !Number.isFinite(timestamp) || timestamp > now + 60_000 || !["http:", "https:"].includes(parsedUrl.protocol) || /(^|\.)news\.google\.com$/i.test(parsedUrl.hostname)) return null;
   const cleaned = headline.replace(/<[^>]*>/g, "").trim();
   const macro = /\b(FED|RATE|SEC|EARNINGS|BUYOUT)\b|M&A/i.test(cleaned);
   const positive = /\b(surge|gain|beat|rally|growth)\b/i.test(cleaned);
   const negative = /\b(fall|drop|miss|loss|cut|crash)\b/i.test(cleaned);
   let hash = 2166136261;
   for (const char of url + cleaned) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  return { id: (hash >>> 0).toString(16), channel, headline: cleaned, url, timestamp_utc: new Date(timestamp).toISOString(), matched_tickers: matchTickers(cleaned), urgency_tag: macro ? "MACRO_CATALYST" : "NEWS", sentiment_score: sentiment || (Number(positive) - Number(negative)) * 0.4, channels: [channel], networks: [network], channel_consensus_count: 1 };
+  const impact_matches = linkNewsImpact(cleaned, channel);
+  return { id: (hash >>> 0).toString(16), channel, headline: cleaned, url: parsedUrl.toString(), timestamp_utc: new Date(timestamp).toISOString(), matched_tickers: [...new Set(impact_matches.map(match => match.ticker))], impact_matches, urgency_tag: macro ? "MACRO_CATALYST" : "NEWS", sentiment_score: sentiment || (Number(positive) - Number(negative)) * 0.4, publisher: network.toUpperCase(), channels: [channel], networks: [network], channel_consensus_count: 1 };
 }
 export abstract class BaseNewsPlugin {
   constructor(public channel: ChannelId) {}
@@ -53,8 +62,9 @@ class RSSPlugin extends BaseNewsPlugin {
       });
     }));
     const items = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
-    const degraded = results.some(result => result.status === "rejected");
-    return { items, degraded, detail: degraded ? "Feed unavailable or timed out" : "RSS connected" };
+    const indirectOnlySource = this.feeds.some(feed => feed.url.includes("news.google.com"));
+    const degraded = results.some(result => result.status === "rejected") || indirectOnlySource;
+    return { items, degraded, detail: indirectOnlySource ? "Indirect links excluded; direct publisher coverage unavailable" : degraded ? "Feed unavailable or timed out" : "RSS connected" };
   }
 }
 class JSONPlugin extends BaseNewsPlugin {
@@ -121,7 +131,7 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T, index: num
   return results;
 }
 let cached: { until: number; data: NewsStream } | undefined;
-let pending: Promise<NewsStream> | undefined;
+let lastSuccessfulFetchUtc: string | null = null;
 async function collect(finnhubKey?: string, marketauxKey?: string): Promise<NewsStream> {
   const plugins = pluginRegistry(finnhubKey, marketauxKey);
   const results = await mapPool(plugins, 6, plugin => plugin.fetch());
@@ -135,10 +145,12 @@ async function collect(finnhubKey?: string, marketauxKey?: string): Promise<News
   const now = Date.now();
   const recent = all.filter(item => Date.parse(item.timestamp_utc) <= now && Date.parse(item.timestamp_utc) >= now - 86_400_000);
   const items = deduplicateNews(recent);
-  return { items, headline_coverage: items.map(item => ({ channels: item.channels, matched_tickers: item.matched_tickers })), health, velocity: newsVelocity(items, now), generated_at: new Date(now).toISOString(), volatility: null, universe_provisional: false };
+  if (health.some(source => source.status === "ONLINE")) lastSuccessfulFetchUtc = new Date(now).toISOString();
+  return { items, headline_coverage: items.map(item => ({ channels: item.channels, matched_tickers: item.matched_tickers })), health, velocity: newsVelocity(items, now), generated_at: new Date(now).toISOString(), last_successful_fetch_utc: lastSuccessfulFetchUtc, healthy_sources_count: health.filter(source => source.status === "ONLINE").length, total_sources_count: health.length, volatility: null, universe_provisional: false };
 }
 export async function getNewsStream(finnhubKey?: string, marketauxKey?: string) {
   if (cached && cached.until > Date.now()) return cached.data;
-  if (!pending) pending = collect(finnhubKey, marketauxKey).then(data => { cached = { until: Date.now() + 20_000, data }; return data; }).finally(() => { pending = undefined; });
-  return pending;
+  const data = await collect(finnhubKey, marketauxKey);
+  cached = { until: Date.now() + 20_000, data };
+  return data;
 }
