@@ -32,14 +32,12 @@ export interface LivePricesResponse {
 }
 
 export interface StockHeadlineRef {
-  headline: string;
-  url: string;
-  channel: ChannelId;
-  timestamp_utc: string;
-  publisher?: string;
-  impact_matches?: NewsItem["impact_matches"];
+  title: string;
+  publisher: string;
+  canonical_url: string;
+  published_at_utc: string;
 }
-export type CausalStatus = "FEED_UNAVAILABLE" | "POLICY_MATCH" | "NEWS_MATCH" | "DARK_HORSE_NO_MATCH" | "BASELINE";
+export type CausalStatus = "FEED_UNAVAILABLE" | "POLICY_DRIVEN" | "NEWS_DRIVEN" | "DARK_HORSE" | "BASELINE";
 
 export interface StockCycleMetric {
   ticker: UniverseTicker;
@@ -63,6 +61,7 @@ export interface StockCycleMetric {
   zero_news_anomaly: boolean;
   bucket?: TelemetryBucket;
   causal_status?: CausalStatus;
+  status_as_of_utc?: string;
 }
 
 export interface CycleSnapshot {
@@ -107,6 +106,7 @@ export function computeStockMetric(
   prev: StockCycleMetric | undefined,
   nowMs: number,
   coverageComplete: boolean,
+  feedHealthy = coverageComplete,
 ): StockCycleMetric {
   const matched = newsItems.filter(item => item.matched_tickers.includes(quote.ticker));
   const items10m = matched.filter(item => {
@@ -173,15 +173,14 @@ export function computeStockMetric(
     channels,
     sentiment_score: sentiment,
     latest_headlines: items4h.slice(0, 5).map(i => ({
-      headline: i.headline,
-      url: i.url,
-      channel: i.channel,
-      timestamp_utc: i.timestamp_utc,
-      ...(i.publisher ? { publisher: i.publisher } : {}),
-      ...(i.impact_matches ? { impact_matches: i.impact_matches } : {}),
+      title: i.headline,
+      publisher: i.publisher ?? i.channel.toUpperCase(),
+      canonical_url: i.url,
+      published_at_utc: i.timestamp_utc,
     })),
     zero_news_anomaly,
     bucket: classifyTelemetryBucket(v_e, ifs),
-    causal_status: !coverageComplete ? "FEED_UNAVAILABLE" : items4h.some(i => i.channel === "sec" || i.channel === "centralbank" || i.impact_matches?.some(match => match.layer === "POLICY_EXPERIMENTAL")) ? "POLICY_MATCH" : items4h.length > 0 ? "NEWS_MATCH" : zero_news_anomaly ? "DARK_HORSE_NO_MATCH" : "BASELINE",
+    causal_status: !feedHealthy ? "FEED_UNAVAILABLE" : items4h.some(i => i.impact_matches?.some(match => match.matchType === "POLICY_SECTOR")) ? "POLICY_DRIVEN" : items4h.length > 0 ? "NEWS_DRIVEN" : zero_news_anomaly ? "DARK_HORSE" : "BASELINE",
+    status_as_of_utc: new Date(nowMs).toISOString(),
   };
 }

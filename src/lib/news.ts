@@ -20,7 +20,7 @@ const AMBIGUOUS_SINGLE_LETTER = new Set(["C", "T", "V"]);
 export interface NewsItem {
   id: string; channel: ChannelId; headline: string; url: string; timestamp_utc: string;
   matched_tickers: string[]; urgency_tag: string; sentiment_score: number; publisher?: string;
-  impact_matches?: { ticker: string; layer: "DIRECT_ALIAS" | "POLICY_EXPERIMENTAL"; rulePriority: number; direction: "TAILWIND" | "HEADWIND" | "UNSPECIFIED" }[];
+  impact_matches?: { ticker: string; matchType: "DIRECT_ALIAS" | "POLICY_SECTOR"; sentiment: "BULLISH" | "BEARISH" | "MIXED" | "UNCLEAR"; reason: string; rulePriority: number }[];
   channels: ChannelId[]; networks: string[]; channel_consensus_count: number;
 }
 export interface PluginHealth { channel: ChannelId; status: "ONLINE" | "DEGRADED"; count: number; detail: string }
@@ -53,7 +53,7 @@ export function deduplicateNews(items: NewsItem[]) {
     existing.channels = [...new Set([...existing.channels, ...item.channels])];
     existing.networks = [...new Set([...existing.networks, ...item.networks])];
     existing.matched_tickers = [...new Set([...existing.matched_tickers, ...item.matched_tickers])];
-    existing.impact_matches = [...(existing.impact_matches ?? []), ...(item.impact_matches ?? [])].filter((match, index, all) => all.findIndex(candidate => candidate.ticker === match.ticker && candidate.layer === match.layer) === index);
+    existing.impact_matches = [...(existing.impact_matches ?? []), ...(item.impact_matches ?? [])].filter((match, index, all) => all.findIndex(candidate => candidate.ticker === match.ticker && candidate.matchType === match.matchType) === index);
     existing.channel_consensus_count = existing.networks.length;
     if (existing.channel_consensus_count >= 3) existing.urgency_tag = "HIGH_VELOCITY_CATALYST";
   }

@@ -22,8 +22,10 @@ function normalize(channel: ChannelId, network: string, headline: string, url: s
   const negative = /\b(fall|drop|miss|loss|cut|crash)\b/i.test(cleaned);
   let hash = 2166136261;
   for (const char of url + cleaned) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  const impact_matches = linkNewsImpact(cleaned, channel);
-  return { id: (hash >>> 0).toString(16), channel, headline: cleaned, url: parsedUrl.toString(), timestamp_utc: new Date(timestamp).toISOString(), matched_tickers: [...new Set(impact_matches.map(match => match.ticker))], impact_matches, urgency_tag: macro ? "MACRO_CATALYST" : "NEWS", sentiment_score: sentiment || (Number(positive) - Number(negative)) * 0.4, publisher: network.toUpperCase(), channels: [channel], networks: [network], channel_consensus_count: 1 };
+  const link = linkNewsImpact(cleaned, { feedHealthy: true, url: parsedUrl.toString() });
+  if (!link.canonicalUrl) return null;
+  const impact_matches = link.impacts;
+  return { id: (hash >>> 0).toString(16), channel, headline: cleaned, url: link.canonicalUrl, timestamp_utc: new Date(timestamp).toISOString(), matched_tickers: [...new Set(impact_matches.map(match => match.ticker))], impact_matches, urgency_tag: macro ? "MACRO_CATALYST" : "NEWS", sentiment_score: sentiment || (Number(positive) - Number(negative)) * 0.4, publisher: network.toUpperCase(), channels: [channel], networks: [network], channel_consensus_count: 1 };
 }
 export abstract class BaseNewsPlugin {
   constructor(public channel: ChannelId) {}

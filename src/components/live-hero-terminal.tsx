@@ -5,6 +5,7 @@ import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { TELEMETRY_THRESHOLDS } from "@/lib/telemetry-config";
 import { formatEasternTime } from "@/lib/format-time";
 import { NeuroQuantMark } from "@/components/neuroquant-mark";
+import { ClientAsOf } from "@/components/client-as-of";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
 
@@ -618,12 +619,13 @@ export function LiveHeroTerminal({
                   </div>
                 </div>
                 <div className={`hero-causal-status status-${(metric.causal_status ?? "BASELINE").toLowerCase()}`} role="status">
-                  <span>{(metric.causal_status ?? "BASELINE").replaceAll("_", " ")}</span>
-                  {metric.causal_status === "DARK_HORSE_NO_MATCH" && <small>No matched catalysts in the last 4 hours.</small>}
+                  <span>{metric.causal_status === "DARK_HORSE" ? "NO MATCHED CATALYST" : (metric.causal_status ?? "BASELINE").replaceAll("_", " ")}</span>
+                  {metric.causal_status === "DARK_HORSE" && <small>Matching is limited to configured sources.</small>}
+                  <ClientAsOf value={metric.status_as_of_utc} />
                 </div>
                 {metric.latest_headlines.length > 0 && <div className="hero-matched-headlines">
                   <span>MATCHED HEADLINES &amp; POLICIES</span>
-                  {metric.latest_headlines.slice(0, 3).map(item => <a key={`${item.url}-${item.timestamp_utc}`} href={item.url} target="_blank" rel="noopener noreferrer"><b>{item.publisher ?? item.channel.toUpperCase()}</b><span>{item.headline}</span></a>)}
+                  {metric.latest_headlines.slice(0, 3).map(item => <a key={`${item.canonical_url}-${item.published_at_utc}`} href={item.canonical_url} target="_blank" rel="noopener noreferrer"><b>{item.publisher}</b><span>{item.title}</span></a>)}
                 </div>}
                 <div className="hero-boardroom">
                   <div className="hero-boardroom-head">
@@ -696,10 +698,10 @@ export function LiveHeroTerminal({
               <div className="hero-headlines">
                 <span>RECENT CATALYSTS</span>
                 {metric.latest_headlines.slice(0, 2).map((headline) => (
-                  <a key={headline.url} href={headline.url} target="_blank" rel="noreferrer">
-                    {headline.headline}
+                  <a key={headline.canonical_url} href={headline.canonical_url} target="_blank" rel="noreferrer">
+                    {headline.title}
                     <small>
-                      {headline.channel} · {formatEasternTime(headline.timestamp_utc)}
+                      {headline.publisher} · {formatEasternTime(headline.published_at_utc)}
                     </small>
                   </a>
                 ))}

@@ -1,29 +1,95 @@
-import { NEUROQUANT_100_UNIVERSE, type UniverseTicker } from "./universe";
-import { matchTickers, type ChannelId } from "./news";
+import { NEUROQUANT_100_UNIVERSE, TICKER_ALIASES, TICKER_NAMES, type UniverseTicker } from "./universe";
 
-export type ImpactLayer = "DIRECT_ALIAS" | "POLICY_EXPERIMENTAL";
-export type ImpactDirection = "TAILWIND" | "HEADWIND" | "UNSPECIFIED";
-export interface NewsImpactMatch {
+export type MatchType = "DIRECT_ALIAS" | "POLICY_SECTOR";
+export type ImpactSentiment = "BULLISH" | "BEARISH" | "MIXED" | "UNCLEAR";
+export interface AffectedStockImpact {
   ticker: UniverseTicker;
-  layer: ImpactLayer;
+  matchType: MatchType;
+  sentiment: ImpactSentiment;
+  reason: string;
   rulePriority: number;
-  direction: ImpactDirection;
 }
 
-const BANKS: UniverseTicker[] = ["BAC", "C", "COF", "GS", "JPM", "MS", "SCHW", "USB", "WFC", "BLK"];
-const INDUSTRIALS: UniverseTicker[] = ["BA", "CAT", "DE", "EMR", "FDX", "GE", "GEV", "GD", "UPS"];
+export type LinkStatus = "LINKED" | "UNLINKED" | "FEED_UNAVAILABLE";
+export interface NewsLinkResult {
+  status: LinkStatus;
+  canonicalUrl: string | null;
+  impacts: AffectedStockImpact[];
+}
 
-export function linkNewsImpact(headline: string, channel: ChannelId): NewsImpactMatch[] {
-  const direct = matchTickers(headline);
-  const matches: NewsImpactMatch[] = direct.map(ticker => ({ ticker: ticker as UniverseTicker, layer: "DIRECT_ALIAS", rulePriority: 1, direction: "UNSPECIFIED" }));
+const ambiguous = new Set(["A", "C", "T", "GE", "IT", "ALL", "ON", "MO", "PM", "SO", "DE", "MA", "V"]);
+const aliases: Partial<Record<UniverseTicker, string[]>> = {
+  ...TICKER_ALIASES,
+  AMZN: [...(TICKER_ALIASES.AMZN ?? []), "AWS"],
+  MSFT: ["MICROSOFT", "AZURE"],
+  LLY: ["OZEMPIC", "ELI LILLY"],
+};
+
+const policyRules: Array<{ phrases: string[]; tickers: string[]; reason: string }> = [
+  { phrases: ["federal reserve", "fomc", "interest rate decision"], tickers: ["JPM", "BAC", "WFC", "GS", "MS", "C", "SCHW", "BLK"], reason: "Federal Reserve policy phrase" },
+  { phrases: ["export control", "chip export", "semiconductor tariff"], tickers: ["NVDA", "AVGO", "AMD", "QCOM", "INTC", "TXN", "AMAT", "LRCX"], reason: "Semiconductor policy phrase" },
+  { phrases: ["fda approval", "drug pricing", "medicare"], tickers: ["UNH", "LLY", "JNJ", "ABBV", "MRK", "PFE", "AMGN", "CVS"], reason: "Healthcare policy phrase" },
+  { phrases: ["pentagon", "defense contract", "military aid"], tickers: ["LMT", "RTX", "NOC", "GD", "BA", "GE"], reason: "Defense policy phrase" },
+  { phrases: ["opec", "crude oil", "grid reliability"], tickers: ["XOM", "CVX", "COP", "SLB", "NEE", "SO", "DUK"], reason: "Energy policy phrase" },
+];
+const tickerSet = new Set<string>(NEUROQUANT_100_UNIVERSE);
+
+function escapeRegex(value: string) { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function hasPhrase(text: string, phrase: string) {
+  const words = escapeRegex(phrase.toUpperCase()).replace(/\\ /g, "\\s+");
+  return new RegExp(`(^|[^A-Z0-9])${words}(?=$|[^A-Z0-9])`).test(text);
+}
+function hasUpperTickerToken(text: string, ticker: string) {
+  const token = escapeRegex(ticker);
+  return new RegExp(`(^|[^A-Za-z0-9])${token}(?=$|[^A-Za-z0-9])`).test(text);
+}
+function hasExplicitTickerToken(text: string, ticker: string) {
+  const token = escapeRegex(ticker);
+  return new RegExp(`(^|[^A-Za-z0-9])(?:\\$${token}|\\(${token}\\))(?=$|[^A-Za-z0-9])`).test(text);
+}
+function directMatches(headline: string): Set<UniverseTicker> {
   const upper = headline.toUpperCase();
-  const fedRatePolicy = /\b(FEDERAL RESERVE|FED)\b.{0,50}\b(RATE|RATES|INTEREST)\b.{0,40}\b(RAISE|RAISES|CUT|CUTS|HOLD|HOLDS|HIKE|HIKES)\b/.test(upper) || /\b(RAISE|RAISES|CUT|CUTS|HOLD|HOLDS|HIKE|HIKES)\b.{0,40}\b(RATE|RATES|INTEREST)\b.{0,50}\b(FEDERAL RESERVE|FED)\b/.test(upper);
-  const steelTariff = /\b(STEEL|ALUMINUM|ALUMINIUM)\s+TARIFFS?\b/.test(upper) || /\bTARIFFS?\b.{0,40}\b(STEEL|ALUMINUM|ALUMINIUM)\b/.test(upper);
-  const experimental: UniverseTicker[] = [];
-  if (channel === "centralbank" && fedRatePolicy) experimental.push(...BANKS);
-  if (steelTariff) experimental.push(...INDUSTRIALS);
-  for (const ticker of experimental) {
-    if (!matches.some(match => match.ticker === ticker)) matches.push({ ticker, layer: "POLICY_EXPERIMENTAL", rulePriority: 2, direction: "UNSPECIFIED" });
+  const found = new Set<UniverseTicker>();
+  for (const ticker of NEUROQUANT_100_UNIVERSE) {
+    const terms = [TICKER_NAMES[ticker], ...(aliases[ticker] ?? [])];
+    if (ambiguous.has(ticker) ? hasExplicitTickerToken(headline, ticker) : hasUpperTickerToken(headline, ticker)) { found.add(ticker); continue; }
+    for (const term of terms) {
+      if (!term) continue;
+      if (ambiguous.has(ticker)) {
+        if (hasPhrase(upper, term)) { found.add(ticker); break; }
+      } else if (hasPhrase(upper, term)) { found.add(ticker); break; }
+    }
   }
-  return matches.filter(match => (NEUROQUANT_100_UNIVERSE as readonly string[]).includes(match.ticker));
+  return found;
+}
+
+/** Exact word/company matching plus the deliberately narrow policy phrase groups. */
+export function linkNewsImpact(headline: string, options: { feedHealthy: boolean; url?: string }): NewsLinkResult {
+  if (!options.feedHealthy) return { status: "FEED_UNAVAILABLE", canonicalUrl: null, impacts: [] };
+  let canonicalUrl: string | null = null;
+  if (options.url) {
+    try {
+      const url = new URL(options.url);
+      const redirectKeys = ["url", "target", "redirect", "redir", "destination", "u"];
+      const hasRedirect = redirectKeys.some(key => url.searchParams.has(key));
+      if (!["http:", "https:"].includes(url.protocol) || /(^|\.)news\.google\.com$/i.test(url.hostname) || hasRedirect) {
+        return { status: "UNLINKED", canonicalUrl: null, impacts: [] };
+      }
+      canonicalUrl = url.toString();
+    } catch { return { status: "UNLINKED", canonicalUrl: null, impacts: [] }; }
+  }
+
+  const direct = directMatches(headline);
+  const impacts: AffectedStockImpact[] = [...direct].map(ticker => ({
+    ticker, matchType: "DIRECT_ALIAS", sentiment: "UNCLEAR", reason: "Exact ticker, company name, or configured alias", rulePriority: 1,
+  }));
+  const upper = headline.toUpperCase();
+  for (const rule of policyRules) {
+    if (!rule.phrases.some(phrase => hasPhrase(upper, phrase))) continue;
+    for (const ticker of rule.tickers) {
+      if (!tickerSet.has(ticker) || direct.has(ticker as UniverseTicker)) continue;
+      impacts.push({ ticker: ticker as UniverseTicker, matchType: "POLICY_SECTOR", sentiment: "UNCLEAR", reason: rule.reason, rulePriority: 2 });
+    }
+  }
+  return { status: impacts.length ? "LINKED" : "UNLINKED", canonicalUrl, impacts };
 }

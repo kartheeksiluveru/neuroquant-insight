@@ -35,11 +35,14 @@ function chunks<T>(rows: T[], size = WRITE_BATCH_SIZE): T[][] {
   return result;
 }
 
-async function saveBatches(db: { from: (table: string) => any }, table: typeof TABLES[number], rows: DbRow[], conflict: string) {
+async function saveBatches(db: { from: (table: string) => any }, table: typeof TABLES[number], rows: DbRow[], conflict: string, onWritten: (count: number) => void) {
+  let written = 0;
   for (const batch of chunks(rows)) {
     if (!batch.length) continue;
     const { error } = await db.from(table).upsert(batch, { onConflict: conflict });
     if (error) throw new Error(`${table} upsert failed (${error.code ?? "unknown"}): ${error.message ?? "database rejected the batch"}`);
+    written += batch.length;
+    onWritten(written);
   }
 }
 
@@ -53,7 +56,9 @@ function safeJson(value: unknown): Record<string, unknown> {
 
 function errorText(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/[\r\n]+/g, " ").slice(0, 400);
+  const secrets = [process.env["CYCLE_CRON_SECRET"], process.env["CRON_SECRET"], process.env["SUPABASE_SERVICE_ROLE_KEY"], process.env["NEUROQUANT_SUPABASE_SUPABASE_SERVICE_ROLE_KEY"], process.env["FINNHUB_API_KEY"], process.env["MARKETAUX_API_KEY"]].filter((value): value is string => Boolean(value));
+  return secrets.reduce((text, secret) => text.split(secret).join("[redacted]"), message)
+    .replace(/[\r\n]+/g, " ").slice(0, 500);
 }
 
 export interface HourlyCycleResult {
@@ -63,14 +68,21 @@ export interface HourlyCycleResult {
   news_sources_ok: number;
   buckets: { bucket1: number; bucket2: number; bucket3: number };
   diffs_written: number;
+  rows_written: { cycle_runs: number; snapshots: number; bucket_assignments: number; snapshot_diffs: number; catalyst_verdicts: number };
   duration_ms: number;
   error_summary: string | null;
 }
 
 /** Runs one UTC-hour idempotent scan and persists only validated, explicitly-modeled data. */
-export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string): Promise<HourlyCycleResult> {
+export interface HourlyCycleOptions {
+  cycleTs?: string;
+  collectPrices?: () => Promise<Awaited<ReturnType<typeof getLivePrices>>>;
+  collectNews?: () => Promise<Awaited<ReturnType<typeof getNewsStream>>>;
+}
+
+export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string, options: HourlyCycleOptions = {}): Promise<HourlyCycleResult> {
   const started = Date.now();
-  const cycleDate = hourFloor();
+  const cycleDate = hourFloor(options.cycleTs ? new Date(options.cycleTs) : new Date());
   const cycleTs = cycleDate.toISOString();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as unknown as { from: (table: string) => any };
@@ -81,6 +93,7 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
   let dataMode: ReturnType<typeof dbMode> = "simulated_sandbox";
   let writtenSnapshots = 0;
   let diffsWritten = 0;
+  const rowsWritten = { cycle_runs: 0, snapshots: 0, bucket_assignments: 0, snapshot_diffs: 0, catalyst_verdicts: 0 };
   const bucketCounts = { bucket1: 0, bucket2: 0, bucket3: 0 };
 
   const initialRun = await db.from("cycle_runs").upsert({
@@ -93,12 +106,26 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
     error_summary: null,
     completed_at: new Date().toISOString(),
   }, { onConflict: "cycle_ts" });
-  if (initialRun.error) throw new Error(`Could not start hourly cycle (${initialRun.error.code ?? "unknown"}): ${initialRun.error.message}`);
+  if (initialRun.error) {
+    const summary = errorText(`Could not start hourly cycle (${initialRun.error.code ?? "unknown"}): ${initialRun.error.message}`);
+    const failed = await db.from("cycle_runs").upsert({
+      cycle_ts: cycleTs, status: "failed", data_mode: dataMode, prices_ok: 0, news_sources_ok: 0,
+      ai_calls_made: 0, error_summary: summary, completed_at: new Date().toISOString(),
+    }, { onConflict: "cycle_ts" });
+    if (failed.error) console.error("[Supabase] Could not record failed hourly cycle", errorText(failed.error.message));
+    return {
+      cycle_ts: cycleTs, status: "failed", prices_ok: 0, news_sources_ok: 0,
+      buckets: bucketCounts, diffs_written: 0,
+      rows_written: { cycle_runs: failed.error ? 0 : 1, snapshots: 0, bucket_assignments: 0, snapshot_diffs: 0, catalyst_verdicts: 0 },
+      duration_ms: Date.now() - started, error_summary: summary,
+    };
+  }
+  rowsWritten.cycle_runs = 1;
 
   try {
     const [priceResult, newsResult] = await Promise.allSettled([
-      getLivePrices(),
-      getNewsStream(finnhubKey, marketauxKey),
+      (options.collectPrices ?? getLivePrices)(),
+      (options.collectNews ?? (() => getNewsStream(finnhubKey, marketauxKey)))(),
     ]);
     const prices = priceResult.status === "fulfilled" ? priceResult.value : null;
     const news = newsResult.status === "fulfilled" ? newsResult.value : null;
@@ -156,7 +183,7 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
       try {
         const oldPayload = safeJson(previous?.["payload"]);
         const priorMetric = oldPayload["metric"] as StockCycleMetric | undefined;
-        const metric = computeStockMetric(quote, news?.items ?? [], priorMetric, Date.now(), coverageComplete);
+        const metric = computeStockMetric(quote, news?.items ?? [], priorMetric, Date.now(), coverageComplete, feedHealthy);
         const bucket = bucketNumber(metric);
         bucketCounts[`bucket${bucket}` as keyof typeof bucketCounts] += 1;
         metrics.push({
@@ -238,7 +265,7 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
       const headlines = current.payload.latest_headlines;
       const catalystType = !feedHealthy
         ? "feed_unavailable"
-        : headlines.some(item => item.channel === "sec" || item.channel === "centralbank")
+        : current.payload.causal_status === "POLICY_DRIVEN"
           ? "policy_filing"
           : headlines.length > 0 ? "news" : "zero_news";
       const verdict = catalystType === "feed_unavailable"
@@ -252,29 +279,23 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
         catalyst_type: catalystType,
         headline_count: headlines.length,
         verdict,
-        sources: headlines.map(item => ({ publisher: item.publisher ?? item.channel, url: item.url, published_at_utc: item.timestamp_utc })),
+        sources: headlines.map(item => ({ title: item.title, publisher: item.publisher, canonical_url: item.canonical_url, published_at_utc: item.published_at_utc })),
         model_used: "deterministic-v1",
       };
       if (isBucket1) catalystRows.push({ ...base, trigger_type: "bucket1" });
       if (isMigration) catalystRows.push({ ...base, trigger_type: "migration" });
     }
 
-    const writeErrors: string[] = [];
     for (const [table, rows, conflict] of [
       ["snapshots", snapshotRows, "ticker,cycle_ts"],
       ["bucket_assignments", bucketRows, "ticker,cycle_ts"],
       ["snapshot_diffs", diffRows, "ticker,cycle_ts,lookback_hours"],
       ["catalyst_verdicts", catalystRows, "ticker,cycle_ts,trigger_type"],
     ] as const) {
-      try {
-        await saveBatches(db, table, rows, conflict);
-        if (table === "snapshots") writtenSnapshots = rows.length;
-        if (table === "snapshot_diffs") diffsWritten = rows.length;
-      } catch (error) {
-        writeErrors.push(errorText(error));
-      }
+      await saveBatches(db, table, rows, conflict, count => { rowsWritten[table] = count; });
+        if (table === "snapshots") writtenSnapshots = rowsWritten.snapshots;
+        if (table === "snapshot_diffs") diffsWritten = rowsWritten.snapshot_diffs;
     }
-    errors.push(...writeErrors);
 
     const status: CycleStatus = errors.length === 0 && pricesOk === 100 && feedHealthy
       ? "complete"
@@ -287,7 +308,8 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
       buckets: bucketCounts,
       diffs_written: diffsWritten,
       duration_ms: Date.now() - started,
-      error_summary: errors.length ? errors.join("; ").slice(0, 4000) : null,
+      error_summary: errors.length ? errors.join("; ").slice(0, 500) : null,
+      rows_written: rowsWritten,
     };
     const { error: finishError } = await db.from("cycle_runs").upsert({
       cycle_ts: cycleTs,
@@ -304,7 +326,7 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
     return result;
   } catch (error) {
     errors.push(errorText(error));
-    const status: CycleStatus = pricesOk > 0 ? "partial" : "failed";
+    const status: CycleStatus = "failed";
     const { error: finishError } = await db.from("cycle_runs").upsert({
       cycle_ts: cycleTs,
       status,
@@ -313,11 +335,18 @@ export async function runHourlyCycle(finnhubKey?: string, marketauxKey?: string)
       news_sources_ok: newsSourcesOk,
       ai_calls_made: 0,
       as_of_utc: asOfUtc ?? new Date().toISOString(),
-      error_summary: errors.join("; ").slice(0, 4000),
+      error_summary: errors.map(errorText).join("; ").slice(0, 500),
       completed_at: new Date().toISOString(),
     }, { onConflict: "cycle_ts" });
-    if (finishError) console.error("[Supabase] Could not record failed hourly cycle", finishError.message);
-    throw error;
+    if (finishError) {
+      console.error("[Supabase] Could not record failed hourly cycle", errorText(finishError.message));
+      throw error;
+    }
+    return {
+      cycle_ts: cycleTs, status, prices_ok: pricesOk, news_sources_ok: newsSourcesOk,
+      buckets: bucketCounts, diffs_written: diffsWritten, rows_written: rowsWritten,
+      duration_ms: Date.now() - started, error_summary: errors.map(errorText).join("; ").slice(0, 500),
+    };
   }
 }
 

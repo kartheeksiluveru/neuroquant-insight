@@ -893,22 +893,22 @@ export function LiveMarketConsole() {
               {activeTickerMetric?.latest_headlines.length ? (
                 activeTickerMetric.latest_headlines.slice(0, 3).map((headline) => (
                   <a
-                    key={`${headline.url}-${headline.timestamp_utc}`}
-                    href={headline.url}
+                    key={`${headline.canonical_url}-${headline.published_at_utc}`}
+                    href={headline.canonical_url}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <span>{headline.channel}</span>
-                    <strong>{headline.headline}</strong>
-                    <time dateTime={headline.timestamp_utc}>
-                      {formatEasternTime(headline.timestamp_utc)}
+                    <span>{headline.publisher}</span>
+                    <strong>{headline.title}</strong>
+                    <time dateTime={headline.published_at_utc}>
+                      {formatEasternTime(headline.published_at_utc)}
                     </time>
                   </a>
                 ))
               ) : (
                 <p>
                   {latestHeadline
-                    ? latestHeadline.headline
+                    ? latestHeadline.title
                     : completePublicCoverage
                       ? "No public catalysts detected in the latest covered window."
                       : "Scanning public feeds for the latest catalyst."}

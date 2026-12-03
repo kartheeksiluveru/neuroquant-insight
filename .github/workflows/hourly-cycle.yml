@@ -34,10 +34,6 @@ jobs:
             --header "Authorization: Bearer ${CYCLE_CRON_SECRET}" \
             "${app_url}/api/cycles/hourly")"
 
-          if [[ "$status" == "409" ]]; then
-            echo "An hourly cycle is already running; skipping this trigger."
-            exit 0
-          fi
           if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
             cat "$response_file"
             echo "Hourly cycle endpoint returned HTTP ${status}."
