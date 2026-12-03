@@ -1,0 +1,46 @@
+name: NeuroQuant hourly cycle
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: neuroquant-hourly-cycle
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger the hourly telemetry cycle
+        env:
+          APP_URL: ${{ secrets.NEUROQUANT_APP_URL }}
+          CYCLE_CRON_SECRET: ${{ secrets.CYCLE_CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_URL}" || -z "${CYCLE_CRON_SECRET}" ]]; then
+            echo "Set NEUROQUANT_APP_URL and CYCLE_CRON_SECRET in repository Actions secrets."
+            exit 1
+          fi
+
+          app_url="${APP_URL%/}"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --output "$response_file" \
+            --write-out '%{http_code}' --max-time 35 --request POST \
+            --header "Authorization: Bearer ${CYCLE_CRON_SECRET}" \
+            "${app_url}/api/cycles/hourly")"
+
+          if [[ "$status" == "409" ]]; then
+            echo "An hourly cycle is already running; skipping this trigger."
+            exit 0
+          fi
+          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+            cat "$response_file"
+            echo "Hourly cycle endpoint returned HTTP ${status}."
+            exit 1
+          fi
+          cat "$response_file"

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LiveHeroTerminal } from "@/components/live-hero-terminal";
+import { DirectionalOutlook } from "@/components/directional-outlook";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { LiveQuote, StockCycleMetric } from "@/lib/market";
 import { useNeuroQuantLive } from "@/hooks/useNeuroQuantLive";
@@ -357,6 +358,7 @@ export function LiveMarketConsole() {
           setRange("1mo");
         }}
       />
+      <DirectionalOutlook />
       <section className="live-console" id="watchlist" aria-labelledby="live-console-title">
         <div className="live-console-head">
           <div>

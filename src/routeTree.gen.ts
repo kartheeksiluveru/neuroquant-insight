@@ -13,9 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiFundamentalsRouteImport } from './routes/api/fundamentals'
 import { Route as ApiTelemetryRouteImport } from './routes/api/telemetry'
 import { Route as ApiCycle10mRouteImport } from './routes/api/cycle/10m'
+import { Route as ApiCyclesHourlyRouteImport } from './routes/api/cycles/hourly'
 import { Route as ApiNewsStreamRouteImport } from './routes/api/news/stream'
 import { Route as ApiPricesHistoryRouteImport } from './routes/api/prices/history'
 import { Route as ApiPricesLiveRouteImport } from './routes/api/prices/live'
+import { Route as ApiTelemetryLatestRouteImport } from './routes/api/telemetry/latest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,6 +39,11 @@ const ApiCycle10mRoute = ApiCycle10mRouteImport.update({
   path: '/api/cycle/10m',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCyclesHourlyRoute = ApiCyclesHourlyRouteImport.update({
+  id: '/api/cycles/hourly',
+  path: '/api/cycles/hourly',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNewsStreamRoute = ApiNewsStreamRouteImport.update({
   id: '/api/news/stream',
   path: '/api/news/stream',
@@ -52,34 +59,45 @@ const ApiPricesLiveRoute = ApiPricesLiveRouteImport.update({
   path: '/api/prices/live',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelemetryLatestRoute = ApiTelemetryLatestRouteImport.update({
+  id: '/latest',
+  path: '/latest',
+  getParentRoute: () => ApiTelemetryRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
   '/api/cycle/10m': typeof ApiCycle10mRoute
+  '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
   '/api/prices/live': typeof ApiPricesLiveRoute
+  '/api/telemetry/latest': typeof ApiTelemetryLatestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
   '/api/cycle/10m': typeof ApiCycle10mRoute
+  '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
   '/api/prices/live': typeof ApiPricesLiveRoute
+  '/api/telemetry/latest': typeof ApiTelemetryLatestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRoute
+  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
   '/api/cycle/10m': typeof ApiCycle10mRoute
+  '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
   '/api/prices/live': typeof ApiPricesLiveRoute
+  '/api/telemetry/latest': typeof ApiTelemetryLatestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -88,34 +106,41 @@ export interface FileRouteTypes {
     | '/api/fundamentals'
     | '/api/telemetry'
     | '/api/cycle/10m'
+    | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
     | '/api/prices/live'
+    | '/api/telemetry/latest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/api/fundamentals'
     | '/api/telemetry'
     | '/api/cycle/10m'
+    | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
     | '/api/prices/live'
+    | '/api/telemetry/latest'
   id:
     | '__root__'
     | '/'
     | '/api/fundamentals'
     | '/api/telemetry'
     | '/api/cycle/10m'
+    | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
     | '/api/prices/live'
+    | '/api/telemetry/latest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiFundamentalsRoute: typeof ApiFundamentalsRoute
-  ApiTelemetryRoute: typeof ApiTelemetryRoute
+  ApiTelemetryRoute: typeof ApiTelemetryRouteWithChildren
   ApiCycle10mRoute: typeof ApiCycle10mRoute
+  ApiCyclesHourlyRoute: typeof ApiCyclesHourlyRoute
   ApiNewsStreamRoute: typeof ApiNewsStreamRoute
   ApiPricesHistoryRoute: typeof ApiPricesHistoryRoute
   ApiPricesLiveRoute: typeof ApiPricesLiveRoute
@@ -151,6 +176,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCycle10mRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cycles/hourly': {
+      id: '/api/cycles/hourly'
+      path: '/api/cycles/hourly'
+      fullPath: '/api/cycles/hourly'
+      preLoaderRoute: typeof ApiCyclesHourlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/news/stream': {
       id: '/api/news/stream'
       path: '/api/news/stream'
@@ -172,14 +204,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPricesLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telemetry/latest': {
+      id: '/api/telemetry/latest'
+      path: '/latest'
+      fullPath: '/api/telemetry/latest'
+      preLoaderRoute: typeof ApiTelemetryLatestRouteImport
+      parentRoute: typeof ApiTelemetryRoute
+    }
   }
 }
+
+interface ApiTelemetryRouteChildren {
+  ApiTelemetryLatestRoute: typeof ApiTelemetryLatestRoute
+}
+
+const ApiTelemetryRouteChildren: ApiTelemetryRouteChildren = {
+  ApiTelemetryLatestRoute: ApiTelemetryLatestRoute,
+}
+
+const ApiTelemetryRouteWithChildren = ApiTelemetryRoute._addFileChildren(
+  ApiTelemetryRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiFundamentalsRoute: ApiFundamentalsRoute,
-  ApiTelemetryRoute: ApiTelemetryRoute,
+  ApiTelemetryRoute: ApiTelemetryRouteWithChildren,
   ApiCycle10mRoute: ApiCycle10mRoute,
+  ApiCyclesHourlyRoute: ApiCyclesHourlyRoute,
   ApiNewsStreamRoute: ApiNewsStreamRoute,
   ApiPricesHistoryRoute: ApiPricesHistoryRoute,
   ApiPricesLiveRoute: ApiPricesLiveRoute,

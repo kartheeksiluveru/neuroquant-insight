@@ -15,6 +15,7 @@ export interface LiveQuote {
   bid: number;
   ask: number;
   spark: number[];
+  volume?: number | null;
   source: "yahoo" | "simulated";
   updated_at: string;
   asOfUtc?: string;
@@ -143,9 +144,9 @@ export function computeStockMetric(
   const i_p = round(Math.max(0.15, Math.min(0.98, 0.88 - Math.min(0.6, variance * 1200))), 2);
 
   const directionalBias = Math.max(-0.35, Math.min(0.35, quote.change_pct * 0.06 + sentiment * 0.2));
-  const bull = Math.round((0.36 + directionalBias) * 100);
-  const bear = Math.round((0.34 - directionalBias) * 100);
-  const neutral = Math.max(5, 100 - bull - bear);
+  const bull = Math.max(5, Math.min(70, Math.round((0.35 + directionalBias) * 100)));
+  const bear = Math.max(5, Math.min(70, Math.round((0.35 - directionalBias) * 100)));
+  const neutral = 100 - bull - bear;
 
   const zero_news_anomaly =
     quote.source === "yahoo" &&

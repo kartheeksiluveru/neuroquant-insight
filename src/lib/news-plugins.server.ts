@@ -29,15 +29,24 @@ export abstract class BaseNewsPlugin {
   constructor(public channel: ChannelId) {}
   abstract fetch(): Promise<{ items: NewsItem[]; degraded: boolean; detail: string }>;
   protected async request(url: string) {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(4000),
-      headers: {
-        Accept: "application/rss+xml, application/xml, application/atom+xml, application/json, text/xml",
-        "User-Agent": "NeuroQuant/1.0 (market-telemetry@neuroquant.app)",
-      },
-    });
-    if (!response.ok) throw new Error("Source unavailable");
-    return response;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(4000),
+          headers: {
+            Accept: "application/rss+xml, application/xml, application/atom+xml, application/json, text/xml",
+            "User-Agent": "NeuroQuant/1.0 (market-telemetry@neuroquant.app)",
+          },
+        });
+        if (response.ok) return response;
+        lastError = new Error(`Source unavailable (${response.status})`);
+      } catch (error) {
+        lastError = error;
+      }
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    throw lastError instanceof Error ? lastError : new Error("Source unavailable");
   }
 }
 class RSSPlugin extends BaseNewsPlugin {

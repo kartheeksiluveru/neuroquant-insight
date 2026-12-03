@@ -2996,3 +2996,34 @@ button { color: inherit; cursor: pointer; }
   .brand:hover .brand-symbol { transform: none; }
 }
 
+.directional-outlook { width: min(1320px, calc(100% - 48px)); margin: 0 auto 30px; padding: 24px; border-radius: 22px; }
+.outlook-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,.09); }
+.outlook-header h2 { margin: 5px 0 4px; color: #f1f3ef; font: 600 24px/1.2 var(--display); letter-spacing: -.035em; }
+.outlook-header p { max-width: 640px; margin: 0; color: rgba(231,232,228,.55); font: 12px/1.6 var(--body); }
+.outlook-state { display: grid; justify-items: end; gap: 8px; color: rgba(231,232,228,.4); font: 9px var(--mono); }
+.outlook-mode { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid rgba(16,185,129,.3); border-radius: 999px; color: #10b981; background: rgba(16,185,129,.07); }
+.outlook-mode.is-sandbox { color: #ccff00; border-color: rgba(204,255,0,.25); background: rgba(204,255,0,.06); }
+.outlook-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-top: 18px; }
+.outlook-column { min-width: 0; padding: 16px; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: rgba(255,255,255,.025); }
+.outlook-column h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 13px var(--body); }
+.outlook-column h3 small { margin-left: auto; color: rgba(231,232,228,.42); font: 10px var(--mono); }
+.outlook-rise h3 { color: #10b981; }
+.outlook-fall h3 { color: #ef4444; }
+.outlook-column ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.outlook-column li { display: grid; grid-template-columns: minmax(115px, 1.2fr) .8fr .6fr minmax(130px, 1fr); align-items: center; gap: 12px; min-height: 42px; padding: 6px 9px; border-radius: 10px; background: rgba(0,0,0,.16); }
+.outlook-symbol { display: grid; color: #e8eae6; font: 600 11px var(--mono); }
+.outlook-symbol small { overflow: hidden; color: rgba(231,232,228,.42); font: 9px var(--body); text-overflow: ellipsis; white-space: nowrap; }
+.outlook-price, .outlook-probability, .outlook-signals { color: rgba(231,232,228,.78); font: 10px var(--mono); font-variant-numeric: tabular-nums; }
+.outlook-probability { color: #ccff00; }
+.outlook-signals { color: rgba(231,232,228,.42); text-align: right; }
+.outlook-column .outlook-empty { display: block; padding: 14px 9px; color: rgba(231,232,228,.44); font: 11px var(--body); }
+.outlook-message { padding: 22px 4px 4px; color: rgba(231,232,228,.52); font: 11px var(--body); }
+@media (max-width: 760px) {
+  .directional-outlook { width: calc(100% - 28px); padding: 18px; }
+  .outlook-columns { grid-template-columns: 1fr; }
+  .outlook-header { flex-direction: column; }
+  .outlook-state { justify-items: start; }
+  .outlook-column li { grid-template-columns: minmax(90px, 1fr) .8fr .6fr; gap: 8px; }
+  .outlook-signals { grid-column: 2 / 4; text-align: left; }
+}
+

@@ -42,12 +42,23 @@ function fallbackQuote(ticker: UniverseTicker, nowIso: string): LiveQuote {
 async function fetchYahooChunk(tickers: UniverseTicker[], nowIso: string): Promise<Map<UniverseTicker, LiveQuote>> {
   const symbols = tickers.map(yahooSymbol).join(",");
   const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(symbols)}&range=1d&interval=5m`;
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(4500),
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; NeuroQuant/1.0)", Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`Yahoo spark ${res.status}`);
-  const json = (await res.json()) as Record<string, { close?: (number | null)[]; timestamp?: number[]; chartPreviousClose?: number; symbol?: string }>;
+  let res: Response | undefined;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await fetch(url, {
+        signal: AbortSignal.timeout(4500),
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; NeuroQuant/1.0)", Accept: "application/json" },
+      });
+      if (res.ok) break;
+      lastError = new Error(`Yahoo spark ${res.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  if (!res?.ok) throw lastError instanceof Error ? lastError : new Error("Yahoo spark request failed");
+  const json = (await res.json()) as Record<string, { close?: (number | null)[]; volume?: (number | null)[]; timestamp?: number[]; chartPreviousClose?: number; symbol?: string }>;
   const out = new Map<UniverseTicker, LiveQuote>();
   for (const [sym, entry] of Object.entries(json)) {
     if (!entry || !Array.isArray(entry.close)) continue;
@@ -71,6 +82,7 @@ async function fetchYahooChunk(tickers: UniverseTicker[], nowIso: string): Promi
       bid: Math.round((price - spread) * 100) / 100,
       ask: Math.round((price + spread) * 100) / 100,
       spark: closes.slice(-24).map(v => Math.round(v * 100) / 100),
+      volume: entry.volume?.at(-1) ?? null,
       source: "yahoo",
       updated_at: nowIso,
       asOfUtc,
@@ -165,7 +177,7 @@ export async function runCycle10m(finnhubKey?: string, marketauxKey?: string): P
     stocks,
   };
 
-  await supabaseAdmin.from("stock_cycle_snapshots").insert({
+  const { error: insertError } = await supabaseAdmin.from("stock_cycle_snapshots").insert({
     cycle_at: nowIso,
     price_source: prices.source,
     coverage_complete: coverageComplete,
@@ -174,6 +186,14 @@ export async function runCycle10m(finnhubKey?: string, marketauxKey?: string): P
     stocks_scanned: stocks.length,
     payload: { stocks } as unknown as Record<string, never>,
   });
+  if (insertError) {
+    console.error("[Supabase] Failed to persist stock cycle snapshot", {
+      code: insertError.code,
+      message: insertError.message,
+      hint: insertError.hint,
+    });
+    throw new Error(`Supabase snapshot write failed (${insertError.code || "unknown"})`);
+  }
 
   cycleCache = { until: nowMs + CYCLE_TTL_MS, data: snapshot };
   return snapshot;
