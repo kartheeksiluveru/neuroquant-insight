@@ -1,8 +1,10 @@
 name: NeuroQuant hourly cycle
+# Primary scheduler is cron-job.org (see docs/external-scheduler.md);
+# this workflow is the fallback and runs the same verification logic.
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -33,10 +35,66 @@ jobs:
             --write-out '%{http_code}' --max-time 35 --request POST \
             --header "Authorization: Bearer ${CYCLE_CRON_SECRET}" \
             "${app_url}/api/cycles/hourly")"
+          body="$(cat "$response_file")"
 
-          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
-            cat "$response_file"
+          # A concurrent run already holds the cycle slot; this is not a failure.
+          if [[ "${status}" == "409" ]]; then
+            echo "cycle already running, skipping"
+            exit 0
+          fi
+
+          # Body excerpts never include the bearer token that was sent.
+          print_body() {
+            printf '%s\n' "${1:0:500}" \
+              | sed -E 's/([Bb]earer[[:space:]]+)[A-Za-z0-9._~+\/=-]+/\1[REDACTED]/g'
+          }
+
+          if [[ "${status}" != "200" ]]; then
             echo "Hourly cycle endpoint returned HTTP ${status}."
+            print_body "${body}"
             exit 1
           fi
-          cat "$response_file"
+
+          if ! printf '%s' "${body}" | jq -e 'type == "object"' >/dev/null 2>&1; then
+            echo "Hourly cycle returned HTTP 200 but the body is not a JSON object."
+            print_body "${body}"
+            exit 1
+          fi
+
+          # Emit one line per unmet requirement; empty output means the cycle is real.
+          verify_filter='
+            [
+              (if ((.status | type) != "string") or .status != "complete"
+               then "status: expected \"complete\", got " + ((.status // "missing") | tostring)
+               else empty end),
+              (if ((.data_mode | type) == "string") and .data_mode == "simulated_sandbox"
+               then "data_mode: got \"simulated_sandbox\"; simulated prices are not a real cycle"
+               else empty end),
+              (if ((.cycle_ts | type) != "string") or ((.cycle_ts | length) == 0)
+               then "cycle_ts: expected a non-empty string, got " + ((.cycle_ts // "missing") | tostring)
+               else empty end),
+              (if (has("total_universe") and ((.total_universe | type) == "number")) then
+                 (if ((.prices_ok | type) == "number") and (.prices_ok == .total_universe) then empty
+                  else "prices_ok: expected " + (.total_universe | tostring)
+                    + " (total_universe), got " + ((.prices_ok // "missing") | tostring) end)
+               else
+                 (if ((.prices_ok | type) == "number") and (.prices_ok == 100) then empty
+                  else "prices_ok: expected 100, got " + ((.prices_ok // "missing") | tostring) end)
+               end)
+            ] | .[]'
+
+          if ! failures="$(printf '%s' "${body}" | jq -r "${verify_filter}")"; then
+            echo "Hourly cycle response could not be validated as JSON."
+            print_body "${body}"
+            exit 1
+          fi
+
+          if [[ -n "${failures}" ]]; then
+            echo "Hourly cycle did not complete a real cycle:"
+            printf '%s\n' "${failures}"
+            exit 1
+          fi
+
+          verified_prices="$(printf '%s' "${body}" | jq -r '.prices_ok')"
+          verified_cycle_ts="$(printf '%s' "${body}" | jq -r '.cycle_ts')"
+          echo "Hourly cycle verified: status=complete prices_ok=${verified_prices} cycle_ts=${verified_cycle_ts}"
