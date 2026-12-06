@@ -72,25 +72,15 @@ export function useNeuroQuantLive(paused: boolean) {
     staleTime: 0,
     retry: 1,
   });
-  const telemetry = useQuery({
-    queryKey: ["neuroquant", "telemetry"],
-    queryFn: async (): Promise<CycleSnapshot> => {
-      const response = await fetch("/api/telemetry", { cache: "no-store" });
-      if (!response.ok) throw new Error("Telemetry unavailable");
-      return response.json() as Promise<CycleSnapshot>;
-    },
-    enabled: pollingEnabled,
-    refetchInterval: pollingEnabled ? 30_000 : false,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: pollingEnabled,
-    retry: 1,
-  });
-  const refresh = async () => Promise.all([prices.refetch(), telemetry.refetch()]);
+  // The 10-minute /api/telemetry feed is gone. Cycle data now lives on the hourly pipeline
+  // (/api/telemetry/latest), which this console does not read yet.
+  const telemetry = undefined as CycleSnapshot | undefined;
+  const refresh = async () => prices.refetch();
   return {
     prices: prices.data,
-    telemetry: telemetry.data,
+    telemetry,
     pricesError: prices.isError,
-    telemetryError: telemetry.isError,
+    telemetryError: false,
     refresh,
   };
 }
