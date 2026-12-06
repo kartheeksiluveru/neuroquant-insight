@@ -152,8 +152,6 @@ export function LiveMarketConsole() {
   const [selected, setSelected] = useState<UniverseTicker | null>(null);
   const [activeTicker, setActiveTicker] = useState<UniverseTicker>("AAPL");
   const [range, setRange] = useState<RangeKey>("1mo");
-  const [scanMessage, setScanMessage] = useState("");
-  const [scanBusy, setScanBusy] = useState(false);
   const [secondsToCycle, setSecondsToCycle] = useState(600);
   const chartTriggerRef = useRef<HTMLButtonElement | null>(null);
   const statsGlassRef = useLiquidGlass<HTMLDivElement>();
@@ -287,36 +285,6 @@ export function LiveMarketConsole() {
   const currentTime = prices?.updated_at
     ? formatEasternTime(prices.updated_at, true)
     : "—";
-
-  const runCycle = async () => {
-    setScanBusy(true);
-    setScanMessage("");
-    try {
-      const response = await fetch("/api/cycle/10m", {
-        method: "POST",
-        headers: { "x-nq-manual-run": "true" },
-      });
-      const data = (await response.json()) as {
-        status?: string;
-        stocks_scanned?: number;
-        duration_ms?: number;
-        coverage_complete?: boolean;
-        error?: string;
-      };
-      if (!response.ok && response.status !== 409)
-        throw new Error(data.error ?? "The scan could not start.");
-      setScanMessage(
-        response.status === 409
-          ? "A cycle is already running."
-          : `Cycle ${data.coverage_complete ? "complete" : "partial"} · ${data.stocks_scanned ?? 0}/100 stocks · ${((data.duration_ms ?? 0) / 1000).toFixed(1)}s`,
-      );
-      await refresh();
-    } catch (error) {
-      setScanMessage(error instanceof Error ? error.message : "The scan could not start.");
-    } finally {
-      setScanBusy(false);
-    }
-  };
 
   const toggleWatch = (ticker: UniverseTicker) =>
     setWatchlist((current) =>
@@ -742,20 +710,6 @@ export function LiveMarketConsole() {
                   ? `${telemetry.stocks_scanned} / 100 ${telemetry.coverage_complete ? "complete" : "partial"}`
                   : "First scan pending"}
               </strong>
-            </div>
-            <button className="cycle-button" onClick={() => void runCycle()} disabled={scanBusy}>
-              {scanBusy ? (
-                <>
-                  <i className="button-spinner" /> Scanning universe…
-                </>
-              ) : (
-                <>
-                  Run cycle scan <span>→</span>
-                </>
-              )}
-            </button>
-            <div className="cycle-state" aria-live="polite">
-              {scanMessage || "Runs a fresh pass across tracked prices, news, and filings."}
             </div>
             <button
               className="pause-button"

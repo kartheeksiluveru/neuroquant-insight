@@ -11,8 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiFundamentalsRouteImport } from './routes/api/fundamentals'
-import { Route as ApiTelemetryRouteImport } from './routes/api/telemetry'
-import { Route as ApiCycle10mRouteImport } from './routes/api/cycle/10m'
 import { Route as ApiCyclesHourlyRouteImport } from './routes/api/cycles/hourly'
 import { Route as ApiNewsStreamRouteImport } from './routes/api/news/stream'
 import { Route as ApiPricesHistoryRouteImport } from './routes/api/prices/history'
@@ -27,16 +25,6 @@ const IndexRoute = IndexRouteImport.update({
 const ApiFundamentalsRoute = ApiFundamentalsRouteImport.update({
   id: '/api/fundamentals',
   path: '/api/fundamentals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTelemetryRoute = ApiTelemetryRouteImport.update({
-  id: '/api/telemetry',
-  path: '/api/telemetry',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCycle10mRoute = ApiCycle10mRouteImport.update({
-  id: '/api/cycle/10m',
-  path: '/api/cycle/10m',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCyclesHourlyRoute = ApiCyclesHourlyRouteImport.update({
@@ -60,16 +48,14 @@ const ApiPricesLiveRoute = ApiPricesLiveRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTelemetryLatestRoute = ApiTelemetryLatestRouteImport.update({
-  id: '/latest',
-  path: '/latest',
-  getParentRoute: () => ApiTelemetryRoute,
+  id: '/api/telemetry/latest',
+  path: '/api/telemetry/latest',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
-  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
@@ -79,8 +65,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
-  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
@@ -91,8 +75,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
-  '/api/telemetry': typeof ApiTelemetryRouteWithChildren
-  '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
   '/api/prices/history': typeof ApiPricesHistoryRoute
@@ -104,8 +86,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/api/fundamentals'
-    | '/api/telemetry'
-    | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
@@ -115,8 +95,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/api/fundamentals'
-    | '/api/telemetry'
-    | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
@@ -126,8 +104,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/api/fundamentals'
-    | '/api/telemetry'
-    | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
     | '/api/prices/history'
@@ -138,12 +114,11 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiFundamentalsRoute: typeof ApiFundamentalsRoute
-  ApiTelemetryRoute: typeof ApiTelemetryRouteWithChildren
-  ApiCycle10mRoute: typeof ApiCycle10mRoute
   ApiCyclesHourlyRoute: typeof ApiCyclesHourlyRoute
   ApiNewsStreamRoute: typeof ApiNewsStreamRoute
   ApiPricesHistoryRoute: typeof ApiPricesHistoryRoute
   ApiPricesLiveRoute: typeof ApiPricesLiveRoute
+  ApiTelemetryLatestRoute: typeof ApiTelemetryLatestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -160,20 +135,6 @@ declare module '@tanstack/react-router' {
       path: '/api/fundamentals'
       fullPath: '/api/fundamentals'
       preLoaderRoute: typeof ApiFundamentalsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/telemetry': {
-      id: '/api/telemetry'
-      path: '/api/telemetry'
-      fullPath: '/api/telemetry'
-      preLoaderRoute: typeof ApiTelemetryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/cycle/10m': {
-      id: '/api/cycle/10m'
-      path: '/api/cycle/10m'
-      fullPath: '/api/cycle/10m'
-      preLoaderRoute: typeof ApiCycle10mRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cycles/hourly': {
@@ -206,35 +167,22 @@ declare module '@tanstack/react-router' {
     }
     '/api/telemetry/latest': {
       id: '/api/telemetry/latest'
-      path: '/latest'
+      path: '/api/telemetry/latest'
       fullPath: '/api/telemetry/latest'
       preLoaderRoute: typeof ApiTelemetryLatestRouteImport
-      parentRoute: typeof ApiTelemetryRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface ApiTelemetryRouteChildren {
-  ApiTelemetryLatestRoute: typeof ApiTelemetryLatestRoute
-}
-
-const ApiTelemetryRouteChildren: ApiTelemetryRouteChildren = {
-  ApiTelemetryLatestRoute: ApiTelemetryLatestRoute,
-}
-
-const ApiTelemetryRouteWithChildren = ApiTelemetryRoute._addFileChildren(
-  ApiTelemetryRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiFundamentalsRoute: ApiFundamentalsRoute,
-  ApiTelemetryRoute: ApiTelemetryRouteWithChildren,
-  ApiCycle10mRoute: ApiCycle10mRoute,
   ApiCyclesHourlyRoute: ApiCyclesHourlyRoute,
   ApiNewsStreamRoute: ApiNewsStreamRoute,
   ApiPricesHistoryRoute: ApiPricesHistoryRoute,
   ApiPricesLiveRoute: ApiPricesLiveRoute,
+  ApiTelemetryLatestRoute: ApiTelemetryLatestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
