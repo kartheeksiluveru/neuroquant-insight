@@ -1,8 +1,6 @@
 name: NeuroQuant hourly cycle
 
 on:
-  schedule:
-    - cron: '0 * * * *'
   workflow_dispatch:
 
 concurrency:
