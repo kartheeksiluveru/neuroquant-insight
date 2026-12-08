@@ -165,7 +165,7 @@ function acquireFilter(
   filter.setAttribute("width", `${100 + 2 * marginX}%`);
   filter.setAttribute("height", `${100 + 2 * marginY}%`);
   filter.setAttribute("color-interpolation-filters", "sRGB");
-  filter.dataset.key = key;
+  filter.dataset["key"] = key;
 
   const image = document.createElementNS(svgNs, "feImage");
   image.setAttribute("href", map.url);
@@ -263,8 +263,8 @@ function makeDisplacementMap(
   if (!context) return null;
   const image = context.createImageData(mapWidth, mapHeight);
   for (let index = 0; index < mapWidth * mapHeight; index++) {
-    image.data[index * 4] = clampByte(255 * (0.5 + (dx[index] - bias) / scale));
-    image.data[index * 4 + 1] = clampByte(255 * (0.5 + (dy[index] - bias) / scale));
+    image.data[index * 4] = clampByte(255 * (0.5 + ((dx[index] ?? 0) - bias) / scale));
+    image.data[index * 4 + 1] = clampByte(255 * (0.5 + ((dy[index] ?? 0) - bias) / scale));
     image.data[index * 4 + 2] = 128;
     image.data[index * 4 + 3] = 255;
   }

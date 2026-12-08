@@ -281,6 +281,9 @@
 .wire-story-tags { display: flex; flex-wrap: wrap; gap: 7px; }
 .wire-ticker, .wire-consensus, .wire-macro { display: inline-flex; gap: 5px; align-items: center; border-radius: 3px; padding: 4px 7px; font: 8px "JetBrains Mono", monospace; }
 .wire-ticker { background: color-mix(in oklab, var(--wire-primary) 10%, transparent); color: var(--wire-primary); }
+.wire-ticker[type="button"] { border: 0; cursor: pointer; }
+.wire-ticker[type="button"]:hover { background: color-mix(in oklab, var(--wire-primary) 18%, transparent); }
+.wire-unmapped { color: var(--wire-muted); border: 1px solid var(--wire-border); }
 .wire-consensus { color: var(--wire-primary); border: 1px solid color-mix(in oklab, var(--wire-primary) 35%, transparent); }
 .wire-macro { color: var(--wire-muted); border: 1px solid var(--wire-border); }
 .wire-sentiment { color: var(--wire-muted); font: 8px "JetBrains Mono", monospace; }

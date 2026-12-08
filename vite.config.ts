@@ -20,4 +20,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  nitro: {
+    plugins: ["./src/plugins/cron.ts"],
+  } as any,
 });

@@ -24,7 +24,8 @@ function seededQuote(ticker: UniverseTicker): LiveQuote {
     ask: Math.round((price + price * 0.0003) * 100) / 100,
     spark,
     source: "simulated",
-    updated_at: new Date().toISOString(),
+    updated_at: new Date(0).toISOString(),
+    asOfUtc: new Date(0).toISOString(),
   };
 }
 
@@ -36,12 +37,28 @@ const fallbackPrices: LivePricesResponse = {
   market_status: "CLOSED",
   updated_at: new Date(0).toISOString(),
   active_alerts: 0,
+  dataMode: "SIMULATED_SANDBOX",
 };
 
 export function useNeuroQuantLive(paused: boolean) {
   const [isVisible, setIsVisible] = useState(() =>
     typeof document === "undefined" ? true : document.visibilityState === "visible",
   );
+  const [pollingReady, setPollingReady] = useState(false);
+
+  // Let the seeded terminal paint before opening live provider requests. This keeps
+  // the first frame responsive while live values hydrate immediately afterward.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let timeoutId: number | undefined;
+    const frameId = window.requestAnimationFrame(() => {
+      timeoutId = window.setTimeout(() => setPollingReady(true), 180);
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
 
   useEffect(() => {
     const updateVisibility = () => setIsVisible(document.visibilityState === "visible");
@@ -53,7 +70,7 @@ export function useNeuroQuantLive(paused: boolean) {
     };
   }, []);
 
-  const pollingEnabled = isVisible;
+  const pollingEnabled = pollingReady && isVisible;
   const pricePollingEnabled = pollingEnabled && !paused;
   const prices = useQuery({
     queryKey: ["neuroquant", "prices"],
@@ -68,7 +85,7 @@ export function useNeuroQuantLive(paused: boolean) {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: pricePollingEnabled,
     staleTime: 0,
-    retry: 1,
+    retry: 0,
   });
   const telemetry = useQuery({
     queryKey: ["neuroquant", "telemetry"],
@@ -81,7 +98,7 @@ export function useNeuroQuantLive(paused: boolean) {
     refetchInterval: pollingEnabled ? 30_000 : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: pollingEnabled,
-    retry: 1,
+    retry: 0,
   });
   const refresh = async () => Promise.all([prices.refetch(), telemetry.refetch()]);
   return {
@@ -102,7 +119,7 @@ export function fallbackMetric(quote: LiveQuote): StockCycleMetric {
     change_pct: quote.change_pct,
     v_e: Math.max(0.8, Math.round((Math.abs(quote.change_pct) * 0.7 + 1.1) * 100) / 100),
     epsilon: Math.max(0, Math.round((Math.abs(quote.change_pct) - 0.5) * 100) / 100),
-    ifs: Math.min(99, Math.max(12, Math.round(35 + Math.abs(sigma) * 14))),
+    ifs: Math.min(0.99, Math.max(0.12, Math.round((0.35 + Math.abs(sigma) * 0.14) * 100) / 100)),
     i_p: 0.88,
     boardroom_prob: { bull: 42, neutral: 29, bear: 29 },
     sigma,
@@ -115,5 +132,7 @@ export function fallbackMetric(quote: LiveQuote): StockCycleMetric {
     sentiment_score: 0,
     latest_headlines: [],
     zero_news_anomaly: false,
+    bucket: "MODERATE",
+    causal_status: "FEED_UNAVAILABLE",
   };
 }

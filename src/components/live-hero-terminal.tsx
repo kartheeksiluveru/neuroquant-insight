@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
+import { TELEMETRY_THRESHOLDS } from "@/lib/telemetry-config";
 import { formatEasternTime } from "@/lib/format-time";
+import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
 
@@ -100,7 +103,7 @@ export function LiveHeroTerminal({
   const [range, setRange] = useState<HeroRange>("1d");
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [chartType, setChartType] = useState<"line" | "candles">("line");
+  const [chartType, setChartType] = useState<"line" | "candles">("candles");
   const [showVolume, setShowVolume] = useState(true);
   const [show50, setShow50] = useState(false);
   const [show200, setShow200] = useState(false);
@@ -157,8 +160,9 @@ export function LiveHeroTerminal({
   const points = useMemo(() => {
     if (range === "5s") {
       const spark = quote?.spark ?? [];
+      const endTime = Date.parse(quote?.asOfUtc ?? quote?.updated_at ?? "1970-01-01T00:00:00.000Z");
       return spark.map((close, index) => ({
-        time: Date.now() - (spark.length - index) * 5_000,
+        time: endTime - (spark.length - index - 1) * 300_000,
         open: close,
         high: close,
         low: close,
@@ -167,7 +171,7 @@ export function LiveHeroTerminal({
       }));
     }
     return history.data?.points ?? [];
-  }, [history.data?.points, quote?.spark, range]);
+  }, [history.data?.points, quote?.asOfUtc, quote?.spark, quote?.updated_at, range]);
   const closes = points.map((point) => point.close);
   const high = points.length ? Math.max(...points.map((point) => point.high)) : (quote?.price ?? 0);
   const low = points.length ? Math.min(...points.map((point) => point.low)) : (quote?.price ?? 0);
@@ -190,8 +194,8 @@ export function LiveHeroTerminal({
   const candleX = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 1000 : 0);
   const candleY = (value: number) => 12 + (1 - (value - minPrice) / priceSpan) * 186;
   const priority = (telemetry?.stocks ?? [])
-    .filter((stock) => stock.zero_news_anomaly || stock.v_e >= 3.5 || stock.ifs >= 85)
-    .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e)
+    .filter((stock) => stock.bucket === "UNUSUAL" || stock.zero_news_anomaly || stock.v_e >= TELEMETRY_THRESHOLDS.veAnomaly || stock.ifs >= TELEMETRY_THRESHOLDS.ifsAnomaly)
+    .sort((a, b) => Number(b.zero_news_anomaly) - Number(a.zero_news_anomaly) || b.v_e - a.v_e || b.ifs - a.ifs)
     .slice(0, 4);
   const coverageReady = Boolean(
     telemetry?.coverage_complete && prices && prices.source !== "simulated",
@@ -204,7 +208,8 @@ export function LiveHeroTerminal({
       <div className="hero-live-heading">
         <div>
           <span className="live-kicker">
-            <i /> NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE
+            <NeuroQuantMark className="hero-kicker-mark" />
+            <span>NEUROQUANT · ADAPTIVE MARKET INTELLIGENCE</span>
           </span>
           <h1 id="hero-live-title">
             Read the market
@@ -212,20 +217,16 @@ export function LiveHeroTerminal({
             <em>beneath the move.</em>
           </h1>
           <p>
-            Live price action, cycle telemetry, and public catalysts across the covered 100-stock
+            Price action, cycle telemetry, and public catalysts across the covered 100-stock
             universe.
           </p>
         </div>
         <div className="hero-live-badges" aria-live="polite">
           <span
-            className={prices?.source === "simulated" ? "source-badge demo" : "source-badge live"}
+            className={prices?.dataMode === "LIVE" ? "source-badge live" : "source-badge demo"}
           >
             <i />{" "}
-            {prices?.source === "simulated"
-              ? "DEMO DATA"
-              : prices?.source === "mixed"
-                ? "MIXED FEED"
-                : "LIVE YAHOO FINANCE"}
+            {prices?.dataMode === "SIMULATED_SANDBOX" ? "SANDBOX DATA" : prices?.dataMode === "LAST_CLOSE" ? "LAST CLOSE" : prices?.dataMode === "LIVE" ? "LIVE QUOTES" : prices?.dataMode === "DELAYED" ? "DELAYED DATA" : "CONNECTING"}
           </span>
           <span className="market-status">
             <i /> {prices?.market_status ?? "CONNECTING"}
@@ -240,30 +241,34 @@ export function LiveHeroTerminal({
               <label className="sr-only" htmlFor="hero-ticker-search">
                 Search the 100-stock universe
               </label>
-              <input
-                ref={inputRef}
-                id="hero-ticker-search"
-                value={search}
-                onFocus={() => setPickerOpen(true)}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPickerOpen(true);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setPickerOpen(false);
-                  if (event.key === "Enter" && matches[0]) {
-                    onSelectTicker(matches[0]);
-                    setSearch("");
-                    setPickerOpen(false);
-                  }
-                }}
-                placeholder="Search 100 stocks... ⌘K"
-                role="combobox"
-                aria-expanded={inputMatches}
-                aria-controls="hero-ticker-options"
-                aria-autocomplete="list"
-                autoComplete="off"
-              />
+              <div className="hero-search-capsule">
+                <Search className="hero-search-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                <input
+                  ref={inputRef}
+                  id="hero-ticker-search"
+                  value={search}
+                  onFocus={() => setPickerOpen(true)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPickerOpen(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setPickerOpen(false);
+                    if (event.key === "Enter" && matches[0]) {
+                      onSelectTicker(matches[0]);
+                      setSearch("");
+                      setPickerOpen(false);
+                    }
+                  }}
+                  placeholder="Search 100 stocks..."
+                  role="combobox"
+                  aria-expanded={inputMatches}
+                  aria-controls="hero-ticker-options"
+                  aria-autocomplete="list"
+                  autoComplete="off"
+                />
+                <kbd className="hero-search-shortcut"><span>⌘</span> K</kbd>
+              </div>
               {inputMatches && (
                 <div className="hero-ticker-menu liquid-glass-menu">
                   <div className="hero-ticker-menu-heading" aria-hidden="true">
@@ -424,10 +429,16 @@ export function LiveHeroTerminal({
               >
                 <defs>
                   <linearGradient id="hero-chart-fill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" stopColor="var(--lime)" stopOpacity=".22" />
-                    <stop offset="1" stopColor="var(--lime)" stopOpacity="0" />
+                    <stop offset="0" stopColor="#10b981" stopOpacity=".2" />
+                    <stop offset=".55" stopColor="#10b981" stopOpacity=".06" />
+                    <stop offset="1" stopColor="#10b981" stopOpacity="0" />
                   </linearGradient>
+                  <radialGradient id="hero-chart-ambient">
+                    <stop offset="0" stopColor="#0b8f78" stopOpacity=".18" />
+                    <stop offset="1" stopColor="#0b8f78" stopOpacity="0" />
+                  </radialGradient>
                 </defs>
+                <rect width="1000" height="300" fill="url(#hero-chart-ambient)" />
                 {[0, 1, 2, 3].map((row) => (
                   <line
                     key={row}
@@ -438,17 +449,27 @@ export function LiveHeroTerminal({
                     className="hero-chart-gridline"
                   />
                 ))}
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((column) => (
+                  <line
+                    key={`column-${column}`}
+                    x1={column * 125}
+                    x2={column * 125}
+                    y1="10"
+                    y2="294"
+                    className="hero-chart-gridline hero-chart-gridline-vertical"
+                  />
+                ))}
                 {showVolume &&
                   points.map((point, index) => {
                     const barHeight = Math.max(1, (point.volume / volumeMax) * 48);
                     return (
                       <rect
                         key={`${point.time}-${index}`}
-                        x={candleX(index) - Math.max(1, 340 / points.length) / 2}
+                        x={candleX(index) - Math.max(1.5, (1000 / points.length) * 0.68) / 2}
                         y={291 - barHeight}
-                        width={Math.max(1, 340 / points.length)}
+                        width={Math.max(1.5, (1000 / points.length) * 0.68)}
                         height={barHeight}
-                        className="hero-volume-bar"
+                        className={`hero-volume-bar ${point.close >= point.open ? "up" : "down"}`}
                       />
                     );
                   })}
@@ -473,9 +494,9 @@ export function LiveHeroTerminal({
                       >
                         <line x1={x} x2={x} y1={candleY(point.high)} y2={candleY(point.low)} />
                         <rect
-                          x={x - Math.max(1, 300 / points.length) / 2}
+                          x={x - Math.max(2, (1000 / points.length) * 0.62) / 2}
                           y={bodyTop}
-                          width={Math.max(1, 300 / points.length)}
+                          width={Math.max(2, (1000 / points.length) * 0.62)}
                           height={bodyHeight}
                         />
                       </g>
@@ -516,7 +537,7 @@ export function LiveHeroTerminal({
                 <span>
                   {new Date(
                     selectedPoint.time * (selectedPoint.time < 1e12 ? 1000 : 1),
-                  ).toLocaleString()}
+                  ).toLocaleString("en-US", { timeZone: "UTC" })}
                 </span>
                 <strong>
                   O {currency.format(selectedPoint.open)} · H {currency.format(selectedPoint.high)}{" "}
@@ -581,7 +602,7 @@ export function LiveHeroTerminal({
                   </div>
                   <div>
                     <span>INFORMED FLOW</span>
-                    <strong>{(metric.ifs / 100).toFixed(2)}</strong>
+                    <strong>{metric.ifs.toFixed(2)}</strong>
                   </div>
                   <div>
                     <span>EPSILON</span>
@@ -596,6 +617,14 @@ export function LiveHeroTerminal({
                     <strong>{metric.news_count_4h}</strong>
                   </div>
                 </div>
+                <div className={`hero-causal-status status-${(metric.causal_status ?? "BASELINE").toLowerCase()}`} role="status">
+                  <span>{(metric.causal_status ?? "BASELINE").replaceAll("_", " ")}</span>
+                  {metric.causal_status === "DARK_HORSE_NO_MATCH" && <small>No matched catalysts in the last 4 hours.</small>}
+                </div>
+                {metric.latest_headlines.length > 0 && <div className="hero-matched-headlines">
+                  <span>MATCHED HEADLINES &amp; POLICIES</span>
+                  {metric.latest_headlines.slice(0, 3).map(item => <a key={`${item.url}-${item.timestamp_utc}`} href={item.url} target="_blank" rel="noopener noreferrer"><b>{item.publisher ?? item.channel.toUpperCase()}</b><span>{item.headline}</span></a>)}
+                </div>}
                 <div className="hero-boardroom">
                   <div className="hero-boardroom-head">
                     <span>GAME-THEORY OUTLOOK</span>
@@ -648,7 +677,7 @@ export function LiveHeroTerminal({
                     <span>
                       {stock.zero_news_anomaly
                         ? "ZERO-CATALYST MOVE"
-                        : stock.ifs >= 85
+                        : stock.ifs >= TELEMETRY_THRESHOLDS.ifsAnomaly
                           ? "HIGH INFORMED FLOW"
                           : "VOLATILITY ALERT"}
                     </span>
@@ -867,7 +896,9 @@ function FundamentalsDialog({
               ? "YAHOO FINANCE · CACHED 24H"
               : "DEMO FALLBACK · INDICATIVE ONLY"}
           </span>
-          {data?.updated_at && <small>Updated {new Date(data.updated_at).toLocaleString()}</small>}
+          {data?.updated_at && (
+            <small>Updated {new Date(data.updated_at).toLocaleString("en-US", { timeZone: "UTC" })} UTC</small>
+          )}
         </div>
         {fundamentals.isLoading ? (
           <div className="fundamentals-loading" role="status">
@@ -880,7 +911,7 @@ function FundamentalsDialog({
         ) : (
           <div className="fundamentals-grid">
             {fields.map(([label, value]) => (
-              <div key={label}>
+              <div className="fundamentals-field" key={label}>
                 <span>{label}</span>
                 <strong>{value}</strong>
               </div>

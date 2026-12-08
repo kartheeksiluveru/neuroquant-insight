@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LiveHeroTerminal } from "@/components/live-hero-terminal";
+import { DirectionalOutlook } from "@/components/directional-outlook";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { LiveQuote, StockCycleMetric } from "@/lib/market";
 import { useNeuroQuantLive } from "@/hooks/useNeuroQuantLive";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { formatEasternTime } from "@/lib/format-time";
+import { TELEMETRY_THRESHOLDS } from "@/lib/telemetry-config";
 
 type RangeKey = "1mo" | "6mo" | "1y" | "3y" | "5y" | "10y" | "max";
 type HistoryPoint = {
@@ -36,7 +38,7 @@ const ranges: { key: RangeKey; label: string }[] = [
   { key: "max", label: "MAX" },
 ];
 const initialWatchlist: UniverseTicker[] = ["AAPL", "NVDA", "MSFT"];
-const DEFAULT_THRESHOLDS: Thresholds = { ve: 3, ifs: 75 };
+const DEFAULT_THRESHOLDS: Thresholds = { ve: TELEMETRY_THRESHOLDS.veAnomaly, ifs: TELEMETRY_THRESHOLDS.ifsAnomaly };
 const WATCHLIST_KEY = "neuroquant.watchlist.v1";
 const THRESHOLDS_KEY = "neuroquant.thresholds.v1";
 const money = new Intl.NumberFormat("en-US", {
@@ -76,7 +78,9 @@ function miniSparkline(values: number[]) {
     y: 28 - ((value - min) / spread) * 19,
   }));
   const line = coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const area = `M ${coordinates[0].x},34 L ${coordinates.map((point) => `${point.x},${point.y}`).join(" L ")} L ${coordinates.at(-1)?.x},34 Z`;
+  const first = coordinates[0] ?? { x: 5, y: 28 };
+  const last = coordinates.at(-1) ?? { x: 135, y: 28 };
+  const area = `M ${first.x},34 L ${coordinates.map((point) => `${point.x},${point.y}`).join(" L ")} L ${last.x},34 Z`;
   return { line, area, last: coordinates.at(-1) ?? { x: 135, y: 28 } };
 }
 
@@ -170,6 +174,15 @@ export function LiveMarketConsole() {
   }, []);
 
   useEffect(() => {
+    const handleTickerSelection = (event: Event) => {
+      const ticker = (event as CustomEvent<unknown>).detail;
+      if (validTicker(ticker)) setActiveTicker(ticker);
+    };
+    window.addEventListener("neuroquant:select-ticker", handleTickerSelection);
+    return () => window.removeEventListener("neuroquant:select-ticker", handleTickerSelection);
+  }, []);
+
+  useEffect(() => {
     try {
       const savedWatchlist: unknown = JSON.parse(
         window.localStorage.getItem(WATCHLIST_KEY) ?? "null",
@@ -190,7 +203,7 @@ export function LiveMarketConsole() {
               : DEFAULT_THRESHOLDS.ve,
           ifs:
             typeof value.ifs === "number"
-              ? Math.min(98, Math.max(50, value.ifs))
+              ? Math.min(0.98, Math.max(0.45, value.ifs > 1 ? value.ifs / 100 : value.ifs))
               : DEFAULT_THRESHOLDS.ifs,
         });
       }
@@ -268,6 +281,9 @@ export function LiveMarketConsole() {
     (metric) =>
       metric.zero_news_anomaly && (metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs),
   ).length;
+  const thresholdMatches = (telemetry?.stocks ?? []).filter(
+    (metric) => metric.v_e >= thresholds.ve || metric.ifs >= thresholds.ifs,
+  ).length;
   const currentTime = prices?.updated_at
     ? formatEasternTime(prices.updated_at, true)
     : "—";
@@ -342,6 +358,7 @@ export function LiveMarketConsole() {
           setRange("1mo");
         }}
       />
+      <DirectionalOutlook />
       <section className="live-console" id="watchlist" aria-labelledby="live-console-title">
         <div className="live-console-head">
           <div>
@@ -353,19 +370,13 @@ export function LiveMarketConsole() {
           </div>
           <div className="live-head-status">
             <span className="universe-live-status">
-              <i /> 100 / 100 UNIVERSE • {paused ? "PRICE LOOP PAUSED" : "LIVE PRICE LOOP"}
+              <i /> 100 / 100 UNIVERSE • {paused ? "PRICE LOOP PAUSED" : "PRICE LOOP ACTIVE"}
             </span>
             <span className={`market-status ${prices?.market_open ? "market-open" : ""}`}>
               <i /> {prices?.market_status ?? "CONNECTING"}
             </span>
             <span className="source-label">
-              {prices?.source === "simulated"
-                ? "DEMO · SIMULATED"
-                : prices?.source === "mixed"
-                  ? "PARTIAL · YAHOO"
-                  : prices?.source === "yahoo"
-                    ? "LIVE · YAHOO"
-                    : "CONNECTING"}
+              {prices?.dataMode === "SIMULATED_SANDBOX" ? "SANDBOX MODE" : prices?.dataMode === "LAST_CLOSE" ? "LAST CLOSE" : prices?.dataMode === "LIVE" ? "LIVE QUOTES" : prices?.dataMode === "DELAYED" ? "DELAYED DATA" : "CONNECTING"}
             </span>
           </div>
         </div>
@@ -481,7 +492,7 @@ export function LiveMarketConsole() {
                   <tr>
                     <th scope="col">PIN</th>
                     <th scope="col">ASSET</th>
-                    <th scope="col">LIVE PRICE</th>
+                    <th scope="col">PRICE · USD</th>
                     <th scope="col">10M Δ% · Z / Vₑ</th>
                     <th scope="col">IFS · NEWS</th>
                     <th scope="col">TRACE · CHART</th>
@@ -543,10 +554,10 @@ export function LiveMarketConsole() {
                         <td className="ifs-cell">
                           {metric ? (
                             <>
-                              <strong>{(metric.ifs / 100).toFixed(2)}</strong>
+                              <strong>{metric.ifs.toFixed(2)}</strong>
                               <small className={metric.zero_news_anomaly ? "nq-anomaly" : ""}>
                                 {metric.zero_news_anomaly
-                                  ? "0 NEWS · ANOMALY"
+                                  ? "NO MATCHED CATALYSTS"
                                   : `${metric.news_count_10m} NEWS · ${metric.channel_consensus} PLUGINS`}
                               </small>
                             </>
@@ -665,13 +676,13 @@ export function LiveMarketConsole() {
             <label className="threshold-control">
               <span>
                 <b>Informed flow score</b>
-                <strong>{(thresholds.ifs / 100).toFixed(2)}</strong>
+                <strong>{thresholds.ifs.toFixed(2)}</strong>
               </span>
               <input
                 type="range"
-                min="50"
-                max="98"
-                step="1"
+                min="0.45"
+                max="0.98"
+                step="0.01"
                 value={thresholds.ifs}
                 onChange={(event) =>
                   setThresholds((value) => ({ ...value, ifs: Number(event.target.value) }))
@@ -689,13 +700,13 @@ export function LiveMarketConsole() {
               </span>
               <span>
                 {telemetry
-                  ? `${activeAlerts} ${activeAlerts === 1 ? "stock meets" : "stocks meet"} the alert rule`
+                  ? `${thresholdMatches} ${thresholdMatches === 1 ? "stock meets" : "stocks meet"} the current thresholds`
                   : "Threshold monitor is calibrating."}
               </span>
             </div>
             <p className="threshold-rule-summary">
               Alert when Vₑ ≥ {thresholds.ve.toFixed(2)}σ or IFS ≥{" "}
-              {(thresholds.ifs / 100).toFixed(2)} with no verified public catalyst.
+              {thresholds.ifs.toFixed(2)} with no verified public catalyst.
             </p>
           </aside>
           <aside ref={cycleGlassRef} className="signal-panel stream-cycle-panel liquid-glass liquid-glass--hover" aria-labelledby="cycle-panel-title">
@@ -810,7 +821,7 @@ export function LiveMarketConsole() {
             <article>
               <span className="card-index">03 / MICROSTRUCTURE</span>
               <strong>
-                {activeTickerMetric ? (activeTickerMetric.ifs / 100).toFixed(2) : "Baseline flow"}
+                {activeTickerMetric ? activeTickerMetric.ifs.toFixed(2) : "Baseline flow"}
               </strong>
               <p>
                 {activeTickerMetric
@@ -924,7 +935,7 @@ export function LiveMarketConsole() {
                 if (!currentTicker) return currentTicker;
                 const currentIndex = NEUROQUANT_100_UNIVERSE.indexOf(currentTicker);
                 const nextIndex = (currentIndex + direction + NEUROQUANT_100_UNIVERSE.length) % NEUROQUANT_100_UNIVERSE.length;
-                return NEUROQUANT_100_UNIVERSE[nextIndex];
+                return NEUROQUANT_100_UNIVERSE[nextIndex] ?? currentTicker;
               });
             }}
             onClose={closeChart}
@@ -1030,8 +1041,8 @@ function ChartDialog({
                 ? "YAHOO FINANCE"
                 : points.length > 1
                   ? "SIMULATED SERIES"
-                : quote?.source === "yahoo"
-                  ? "LIVE QUOTE"
+                  : quote?.source === "yahoo"
+                  ? "PROVIDER QUOTE"
                   : "DEMO DATA"}
             </span>
             <h2 id={chartTitleId}>
@@ -1082,7 +1093,7 @@ function ChartDialog({
         </div>
         {metricMode && metric && (
           <div className="chart-metric-strip">
-            <span>IFS <strong>{(metric.ifs / 100).toFixed(2)}</strong></span>
+            <span>IFS <strong>{metric.ifs.toFixed(2)}</strong></span>
             <span>Z-SCORE <strong>{number.format(metric.sigma)}</strong></span>
             <span>Vₑ <strong>{number.format(metric.v_e)}σ</strong></span>
             <span>NEWS / 10M <strong>{metric.news_count_10m}</strong></span>
@@ -1143,15 +1154,15 @@ function ChartDialog({
           )}
           {!metricMode && hoveredPoint && (
             <div className="chart-hover-tooltip" aria-live="polite">
-              <span>{new Date(hoveredPoint.time * (hoveredPoint.time < 1e12 ? 1000 : 1)).toLocaleString()}</span>
+              <span>{new Date(hoveredPoint.time * (hoveredPoint.time < 1e12 ? 1000 : 1)).toLocaleString("en-US", { timeZone: "UTC" })} UTC</span>
               <span>O {money.format(hoveredPoint.open)} · H {money.format(hoveredPoint.high)} · L {money.format(hoveredPoint.low)} · C {money.format(hoveredPoint.close)}</span>
               <span>
                 VOL {hoveredPoint.volume ? number.format(hoveredPoint.volume) : "—"}
                 {Number.isFinite(ma50[hoverIndex ?? points.length - 1])
-                  ? ` · 50 DMA ${money.format(ma50[hoverIndex ?? points.length - 1])}`
+                  ? ` · 50 DMA ${money.format(ma50[hoverIndex ?? points.length - 1] ?? 0)}`
                   : ""}
                 {Number.isFinite(ma200[hoverIndex ?? points.length - 1])
-                  ? ` · 200 DMA ${money.format(ma200[hoverIndex ?? points.length - 1])}`
+                  ? ` · 200 DMA ${money.format(ma200[hoverIndex ?? points.length - 1] ?? 0)}`
                   : ""}
               </span>
             </div>
@@ -1159,9 +1170,9 @@ function ChartDialog({
         </div>
         {points.length > 1 && (
           <div className="chart-time-scale" aria-hidden="true">
-            <span>{new Date(points[0].time * (points[0].time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
-            <span>{new Date(points[Math.floor(points.length / 2)].time * (points[Math.floor(points.length / 2)].time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
-            <span>{new Date(points.at(-1)!.time * (points.at(-1)!.time < 1e12 ? 1000 : 1)).toLocaleDateString()}</span>
+            <span>{new Date((points[0]?.time ?? 0) * ((points[0]?.time ?? 0) < 1e12 ? 1000 : 1)).toLocaleDateString("en-US", { timeZone: "UTC" })}</span>
+            <span>{new Date((points[Math.floor(points.length / 2)]?.time ?? 0) * ((points[Math.floor(points.length / 2)]?.time ?? 0) < 1e12 ? 1000 : 1)).toLocaleDateString("en-US", { timeZone: "UTC" })}</span>
+            <span>{new Date((points.at(-1)?.time ?? 0) * ((points.at(-1)?.time ?? 0) < 1e12 ? 1000 : 1)).toLocaleDateString("en-US", { timeZone: "UTC" })}</span>
           </div>
         )}
         <div className="chart-footer">

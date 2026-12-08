@@ -5,6 +5,7 @@ import liquidGlassCSS from "../styles/liquid-glass.css?raw";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { NewsWire } from "@/components/news-wire";
 import { LiveMarketConsole } from "@/components/live-market-console";
+import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
@@ -49,7 +50,7 @@ function Index() {
         <div className={"\x67rid-texture [mask-image:linear-gradient(rgb(0,0,0)_0px,rgba(0,0,0,0)_70%)] [z-index:-1]"} />
         <header ref={topbarRef} className="topbar liquid-glass items-center gap-[20px] justify-between [z-index:5]">
           <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
-            <span className="brand-mark place-items-center">N</span>
+            <span className="brand-symbol brand-symbol-liquid"><NeuroQuantMark className="liquid-mark-svg" /></span>
             <span className="brand-name">NEURO<span>QUANT</span></span>
           </a>
           <nav
@@ -100,7 +101,7 @@ function Index() {
           <div className="footer-links [z-index:1]">
             <div className="footer-brand [@media(max-width:740px)]:[grid-column:span_2]">
               <a className="brand items-center gap-[10px]" href="#home">
-                <span className="brand-mark place-items-center">N</span>
+                <span className="brand-symbol"><NeuroQuantMark /></span>
                 <span className="brand-name">NEURO<span>QUANT</span></span>
               </a>
               <p>Adaptive market intelligence.<br />For the signals hiding in plain sight.</p>
