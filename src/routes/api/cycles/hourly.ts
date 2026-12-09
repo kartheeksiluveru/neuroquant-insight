@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { env as cloudflareEnv } from "cloudflare:workers";
 
 let scanInProgress = false;
+
+function runtimeEnv(): Record<string, string | undefined> {
+  const workerEnv = cloudflareEnv as unknown as Record<string, string | undefined>;
+  const globalEnv = (globalThis as unknown as { __env__?: Record<string, string | undefined> }).__env__;
+  return workerEnv ?? globalEnv ?? (process.env as Record<string, string | undefined>);
+}
 
 function matchesSecret(token: string, secret: string) {
   return timingSafeEqual(createHash("sha256").update(token).digest(), createHash("sha256").update(secret).digest());
@@ -11,8 +18,9 @@ export const Route = createFileRoute("/api/cycles/hourly")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const env = runtimeEnv();
         const token = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-        const secret = process.env["CYCLE_CRON_SECRET"] ?? process.env["CRON_SECRET"];
+        const secret = env["CYCLE_CRON_SECRET"] ?? env["CRON_SECRET"];
         if (!token || !secret || !matchesSecret(token, secret)) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -21,7 +29,7 @@ export const Route = createFileRoute("/api/cycles/hourly")({
         scanInProgress = true;
         try {
           const { runHourlyCycle } = await import("@/lib/hourly-cycle.server");
-          const result = await runHourlyCycle(process.env["FINNHUB_API_KEY"], process.env["MARKETAUX_API_KEY"]);
+          const result = await runHourlyCycle(env["FINNHUB_API_KEY"], env["MARKETAUX_API_KEY"]);
           return Response.json(result, { status: result.status === "failed" ? 503 : 200, headers: { "Cache-Control": "no-store" } });
         } catch (error) {
           console.error("[Hourly cycle] Run failed", error);

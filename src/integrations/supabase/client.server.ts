@@ -3,6 +3,7 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
+import { env as cloudflareEnv } from 'cloudflare:workers';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -30,8 +31,9 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function runtimeEnv(): Record<string, string | undefined> {
+  const workerEnv = cloudflareEnv as unknown as Record<string, string | undefined>;
   const globalEnv = (globalThis as unknown as { __env__?: Record<string, string | undefined> }).__env__;
-  return globalEnv ?? (process.env as Record<string, string | undefined>);
+  return workerEnv ?? globalEnv ?? (process.env as Record<string, string | undefined>);
 }
 
 function normalizeSupabaseUrl(raw: string): string {
