@@ -52,7 +52,10 @@ export function ThreeLockup() {
           roughness: 0.18,
         });
         const emblem = new THREE.Group();
-        emblem.position.x = -2.8;
+        // The canvas spans the whole lockup while the wordmark is an HTML overlay.
+        // Keep the emblem centered in the left half of that canvas and scaled to fit.
+        emblem.position.x = -1.45;
+        emblem.scale.setScalar(0.72);
         root.add(emblem);
         const ringPieces: Object3D[] = [];
         for (let i = 0; i < 8; i += 1) {
