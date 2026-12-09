@@ -29,18 +29,44 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
-function createSupabaseAdminClient() {
-  const SUPABASE_URL = process.env['SUPABASE_URL'] ?? process.env['NEUROQUANT_SUPABASE_SUPABASE_URL'];
-  const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? process.env['NEUROQUANT_SUPABASE_SUPABASE_SERVICE_ROLE_KEY'];
+function runtimeEnv(): Record<string, string | undefined> {
+  const globalEnv = (globalThis as unknown as { __env__?: Record<string, string | undefined> }).__env__;
+  return globalEnv ?? (process.env as Record<string, string | undefined>);
+}
 
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+function normalizeSupabaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new Error(`SUPABASE_URL is not a valid Supabase URL (got: ${trimmed.slice(0, 12)}…)`);
+  }
+  if (parsed.protocol !== 'https:' || !/^[a-z0-9-]+\.supabase\.co$/i.test(parsed.hostname)) {
+    throw new Error(`SUPABASE_URL is not a valid Supabase URL (got: ${trimmed.slice(0, 12)}…)`);
+  }
+  return parsed.toString().replace(/\/$/, '');
+}
+
+function createSupabaseAdminClient() {
+  const env = runtimeEnv();
+  const rawUrl = env['SUPABASE_URL'] ?? env['NEUROQUANT_SUPABASE_SUPABASE_URL'];
+  const SUPABASE_SERVICE_ROLE_KEY = (env['SUPABASE_SERVICE_ROLE_KEY'] ?? env['NEUROQUANT_SUPABASE_SUPABASE_SERVICE_ROLE_KEY'])?.trim();
+
+  if (!rawUrl || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
-      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
+      ...(!rawUrl ? ['SUPABASE_URL'] : []),
       ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
     const message = `Missing Supabase environment variable(s): ${missing.join(', ')}.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
+  }
+
+  const SUPABASE_URL = normalizeSupabaseUrl(rawUrl);
+  if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('eyJ') && !SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY has an unsupported format; use a service-role key.');
   }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
