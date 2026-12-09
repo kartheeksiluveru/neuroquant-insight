@@ -50,6 +50,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      (globalThis as unknown as { __env__?: Record<string, string | undefined> }).__env__ = (env ?? {}) as Record<string, string | undefined>;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -6,6 +6,7 @@ import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { NewsWire } from "@/components/news-wire";
 import { LiveMarketConsole } from "@/components/live-market-console";
 import { NeuroQuantMark } from "@/components/neuroquant-mark";
+import { ThreeLockup } from "@/components/three-lockup";
 import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
@@ -50,8 +51,7 @@ function Index() {
         <div className={"\x67rid-texture [mask-image:linear-gradient(rgb(0,0,0)_0px,rgba(0,0,0,0)_70%)] [z-index:-1]"} />
         <header ref={topbarRef} className="topbar liquid-glass items-center gap-[20px] justify-between [z-index:5]">
           <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
-            <span className="brand-symbol brand-symbol-liquid"><NeuroQuantMark className="liquid-mark-svg" /></span>
-            <span className="brand-name">NEURO<span>QUANT</span></span>
+            <ThreeLockup />
           </a>
           <nav
             className="nav-links gap-[5px] [@media(max-width:740px)]:flex-col [@media(max-width:740px)]:left-[14px] [@media(max-width:740px)]:right-[14px]"

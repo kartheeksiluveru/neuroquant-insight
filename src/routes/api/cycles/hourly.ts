@@ -1,13 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { env as cloudflareEnv } from "cloudflare:workers";
 
 let scanInProgress = false;
 
 function runtimeEnv(): Record<string, string | undefined> {
-  const workerEnv = cloudflareEnv as unknown as Record<string, string | undefined>;
   const globalEnv = (globalThis as unknown as { __env__?: Record<string, string | undefined> }).__env__;
-  return workerEnv ?? globalEnv ?? (process.env as Record<string, string | undefined>);
+  return globalEnv ?? (process.env as Record<string, string | undefined>);
 }
 
 function matchesSecret(token: string, secret: string) {
