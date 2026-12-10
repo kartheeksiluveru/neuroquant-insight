@@ -2975,14 +2975,15 @@ button { color: inherit; cursor: pointer; }
 .brand-lockup-canvas,.brand-fallback,.brand-lockup-word{position:absolute;inset:0;width:100%;height:100%}
 .brand-lockup-canvas{display:block;opacity:0;transition:opacity .55s ease;pointer-events:none}
 .brand-stage[data-lockup="live"] .brand-lockup-canvas{opacity:1}
-.brand-lockup-word{display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-family:var(--font-display,"Space Grotesk",sans-serif);font-size:17px;letter-spacing:-.06em;transition:opacity .45s ease}
+.brand-lockup-word{position:absolute;inset:0 auto 0 102px;width:auto;height:100%;display:flex;align-items:center;justify-content:flex-start;white-space:nowrap;font-family:var(--font-display,"Space Grotesk",sans-serif);font-size:17px;letter-spacing:-.06em;opacity:0;transform:translateX(10px);transition:opacity .5s ease .34s,transform .65s cubic-bezier(.2,.75,.25,1) .34s}
+.brand-stage[data-lockup="live"] .brand-lockup-word{opacity:1;transform:translateX(0)}
 .brand-lockup-word span{color:#d9e2dd}.brand-lockup-word strong{color:#b6f23a;font-weight:650}
 .brand-fallback{display:flex;align-items:center;gap:11px;opacity:1;transition:opacity .45s ease;pointer-events:none}
 .brand-stage[data-lockup="live"] .brand-fallback{opacity:0}
 .brand-fallback-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#121a0c;color:#b6f23a;border:1px solid #b6f23a80;font:700 20px/1 "JetBrains Mono",monospace}
 .brand-fallback b,.brand-fallback em{font-style:normal;font:600 16px/1 "Space Grotesk",sans-serif}.brand-fallback b{color:#d9e2dd}.brand-fallback em{color:#b6f23a}
-@media (max-width:1050px){.brand-stage{width:186px;height:44px}.brand-lockup-word{font-size:15px}.brand-fallback-mark{width:32px;height:32px;font-size:17px}}
-@media (max-width:740px){.brand-stage{width:168px;height:42px}.brand-lockup-word{font-size:14px}.brand-fallback{gap:8px}.brand-fallback-mark{width:30px;height:30px;font-size:15px}}
+@media (max-width:1050px){.brand-stage{width:186px;height:44px}.brand-lockup-word{left:90px;font-size:15px}.brand-fallback-mark{width:32px;height:32px;font-size:17px}}
+@media (max-width:740px){.brand-stage{width:168px;height:42px}.brand-lockup-word{left:82px;font-size:14px}.brand-fallback{gap:8px}.brand-fallback-mark{width:30px;height:30px;font-size:15px}}
 @media (prefers-reduced-motion:reduce){.brand-lockup-canvas{transition:none}}
 .nq-mark-ring { transform-box: view-box; transform-origin: 50% 50%; }
 .nq-mark-ring-base {

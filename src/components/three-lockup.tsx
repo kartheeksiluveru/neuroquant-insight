@@ -52,9 +52,9 @@ export function ThreeLockup() {
           roughness: 0.18,
         });
         const emblem = new THREE.Group();
-        // The canvas spans the whole lockup while the wordmark is an HTML overlay.
-        // Keep the emblem centered in the left half of that canvas and scaled to fit.
-        emblem.position.x = -1.45;
+        // Compose the emblem in the left 90px, leaving a deliberate, compact gap
+        // for the animated wordmark overlay.
+        emblem.position.x = -1.15;
         emblem.scale.setScalar(0.72);
         root.add(emblem);
         const ringPieces: Object3D[] = [];
@@ -197,8 +197,8 @@ export function ThreeLockup() {
       </span>
       <canvas ref={canvasRef} className="brand-lockup-canvas" />
       <span className="brand-lockup-word">
-        <span>NEURO</span>
-        <strong>QUANT</strong>
+        <span className="brand-lockup-neuro">NEURO</span>
+        <strong className="brand-lockup-quant">QUANT</strong>
       </span>
     </span>
   );
