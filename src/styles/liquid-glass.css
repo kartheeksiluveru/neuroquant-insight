@@ -110,11 +110,11 @@ html[data-theme='dark'] {
      otherwise. */
   --glass-page-bg: #0a0a0c;
   --glass-page-fg: #ededf0;
-  --glass-mesh-violet: rgba(139, 92, 246, 0.26);
-  --glass-mesh-pink: rgba(236, 72, 153, 0.2);
-  --glass-mesh-cyan: rgba(6, 182, 212, 0.18);
-  --glass-mesh-corner-top: rgba(99, 102, 241, 0.14);
-  --glass-mesh-corner-bottom: rgba(79, 70, 229, 0.3);
+  --glass-mesh-violet: rgba(204, 255, 0, 0.07);
+  --glass-mesh-pink: rgba(16, 185, 129, 0.06);
+  --glass-mesh-cyan: rgba(204, 255, 0, 0.04);
+  --glass-mesh-corner-top: rgba(204, 255, 0, 0.035);
+  --glass-mesh-corner-bottom: rgba(16, 185, 129, 0.05);
 }
 
 /* ─────────────────────────────────────────────────────────
@@ -162,6 +162,14 @@ html[data-theme='dark'] {
      directive runs it overwrites this property with `url(#…)`. */
   backdrop-filter: blur(3px) saturate(125%);
   -webkit-backdrop-filter: blur(3px) saturate(125%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass, .liquid-glass-chip, .liquid-glass-menu {
+    background: var(--glass-menu-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .liquid-glass--hover {

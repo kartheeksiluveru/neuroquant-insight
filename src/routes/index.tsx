@@ -2,10 +2,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import capturedCSS from "../styles/site.css?raw";
 import liquidGlassCSS from "../styles/liquid-glass.css?raw";
+import tokensCSS from "../styles/tokens.css?raw";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { NewsWire } from "@/components/news-wire";
 import { LiveMarketConsole } from "@/components/live-market-console";
 import { NeuroQuantMark } from "@/components/neuroquant-mark";
+import { ThreeLockup } from "@/components/three-lockup";
 import { newsQueryOptions } from "@/lib/news-query";
 
 export const Route = createFileRoute("/")({
@@ -43,15 +45,14 @@ function Index() {
   }, [mobileMenuOpen]);
   return (
     <>
-      <style>{`${capturedCSS}\n${liquidGlassCSS}`}</style>
+      <style>{`${tokensCSS}\n${capturedCSS}\n${liquidGlassCSS}`}</style>
       <main className="app-shell liquid-glass-backdrop isolate [overflow:hidden]">
         <div className="ambient ambient-lime right-[5%] [z-index:-1]" />
         <div className="ambient ambient-green left-[-220px] [z-index:-1]" />
         <div className={"\x67rid-texture [mask-image:linear-gradient(rgb(0,0,0)_0px,rgba(0,0,0,0)_70%)] [z-index:-1]"} />
         <header ref={topbarRef} className="topbar liquid-glass items-center gap-[20px] justify-between [z-index:5]">
           <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
-            <span className="brand-symbol"><NeuroQuantMark /></span>
-            <span className="brand-name">NEURO<span>QUANT</span></span>
+            <ThreeLockup />
           </a>
           <nav
             className="nav-links gap-[5px] [@media(max-width:740px)]:flex-col [@media(max-width:740px)]:left-[14px] [@media(max-width:740px)]:right-[14px]"

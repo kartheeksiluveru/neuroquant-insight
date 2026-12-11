@@ -305,7 +305,7 @@ export function LiveHeroTerminal({
                           <strong>{symbol}</strong>
                           <span>{TICKER_NAMES[symbol]}</span>
                           <small>
-                            {matchQuote ? currency.format(matchQuote.price) : "—"} · {matchQuote ? `${matchQuote.change_pct >= 0 ? "+" : ""}${decimal.format(matchQuote.change_pct)}%` : "—"}
+                            {matchQuote ? currency.format(matchQuote.price) : "unavailable"} · {matchQuote ? `${matchQuote.change_pct >= 0 ? "+" : ""}${decimal.format(matchQuote.change_pct)}%` : "unavailable"}
                           </small>
                         </button>
                       );
@@ -324,7 +324,7 @@ export function LiveHeroTerminal({
               <span className="hero-company">
                 {ticker} <span>· {TICKER_NAMES[ticker]}</span>
               </span>
-              <h2 id="hero-chart-title">{quote ? currency.format(quote.price) : "—"}</h2>
+              <h2 id="hero-chart-title">{quote ? currency.format(quote.price) : "unavailable"}</h2>
               <span
                 className={quote && quote.change_pct >= 0 ? "hero-change up" : "hero-change down"}
               >
@@ -546,7 +546,7 @@ export function LiveHeroTerminal({
                   {currency.format(selectedPoint.close)}
                 </strong>
                 <span>
-                  Vol {selectedPoint.volume ? decimal.format(selectedPoint.volume) : "—"}
+                  Vol {selectedPoint.volume ? decimal.format(selectedPoint.volume) : "unavailable"}
                 </span>
               </div>
             )}
@@ -635,16 +635,14 @@ export function LiveHeroTerminal({
                   <div
                     className="hero-boardroom-bar"
                     role="img"
-                    aria-label={`Bull ${metric.boardroom_prob.bull} percent, neutral ${metric.boardroom_prob.neutral} percent, bear ${metric.boardroom_prob.bear} percent`}
+                    aria-label="Directional signal distribution"
                   >
                     <i style={{ width: `${metric.boardroom_prob.bull}%` }} />
                     <i style={{ width: `${metric.boardroom_prob.neutral}%` }} />
                     <i style={{ width: `${metric.boardroom_prob.bear}%` }} />
                   </div>
                   <div className="hero-boardroom-labels">
-                    <span>BULL {metric.boardroom_prob.bull}%</span>
-                    <span>NEUTRAL {metric.boardroom_prob.neutral}%</span>
-                    <span>BEAR {metric.boardroom_prob.bear}%</span>
+                    <span>UPWARD SIGNAL</span><span>NEUTRAL SIGNAL</span><span>DOWNWARD SIGNAL</span>
                   </div>
                 </div>
                 <div className="hero-coverage-foot">
@@ -804,25 +802,25 @@ function FundamentalsDialog({
   }, []);
   const data = fundamentals.data;
   const fields: [string, string][] = [
-    ["Market cap", data?.market_cap == null ? "—" : currency.format(data.market_cap)],
+    ["Market cap", data?.market_cap == null ? "unavailable" : currency.format(data.market_cap)],
     [
       "Current price",
-      data?.current_price == null ? "—" : currency.format(data.current_price),
+      data?.current_price == null ? "unavailable" : currency.format(data.current_price),
     ],
     [
       "52-week high",
-      data?.high_52_week == null ? "—" : currency.format(data.high_52_week),
+      data?.high_52_week == null ? "unavailable" : currency.format(data.high_52_week),
     ],
-    ["52-week low", data?.low_52_week == null ? "—" : currency.format(data.low_52_week)],
-    ["P/E ratio", data?.pe_ratio == null ? "—" : `${decimal.format(data.pe_ratio)}×`],
-    ["Book value", data?.book_value == null ? "—" : currency.format(data.book_value)],
+    ["52-week low", data?.low_52_week == null ? "unavailable" : currency.format(data.low_52_week)],
+    ["P/E ratio", data?.pe_ratio == null ? "unavailable" : `${decimal.format(data.pe_ratio)}×`],
+    ["Book value", data?.book_value == null ? "unavailable" : currency.format(data.book_value)],
     [
       "Dividend yield",
-      data?.dividend_yield == null ? "—" : `${decimal.format(data.dividend_yield)}%`,
+      data?.dividend_yield == null ? "unavailable" : `${decimal.format(data.dividend_yield)}%`,
     ],
-    ["ROCE", data?.roce == null ? "—" : `${decimal.format(data.roce)}%`],
-    ["ROE", data?.roe == null ? "—" : `${decimal.format(data.roe)}%`],
-    ["Face value", data?.face_value == null ? "—" : currency.format(data.face_value)],
+    ["ROCE", data?.roce == null ? "unavailable" : `${decimal.format(data.roce)}%`],
+    ["ROE", data?.roe == null ? "unavailable" : `${decimal.format(data.roe)}%`],
+    ["Face value", data?.face_value == null ? "unavailable" : currency.format(data.face_value)],
   ];
 
   return (

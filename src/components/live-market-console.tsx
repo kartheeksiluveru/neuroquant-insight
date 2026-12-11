@@ -133,9 +133,9 @@ function PriceCell({ quote }: { quote: LiveQuote | undefined }) {
 
   return (
     <td className={`price-cell ${flash ? `tick-${flash}` : ""}`}>
-      {quote ? money.format(quote.price) : "—"}
+      {quote ? money.format(quote.price) : "unavailable"}
       <small className={quote && quote.change_pct >= 0 ? "positive-cell" : "negative-cell"}>
-        {quote ? `${quote.change_pct >= 0 ? "+" : ""}${number.format(quote.change_pct)}% DAY` : "—"}
+        {quote ? `${quote.change_pct >= 0 ? "+" : ""}${number.format(quote.change_pct)}% DAY` : "unavailable"}
       </small>
     </td>
   );
@@ -286,7 +286,7 @@ export function LiveMarketConsole() {
   ).length;
   const currentTime = prices?.updated_at
     ? formatEasternTime(prices.updated_at, true)
-    : "—";
+    : "unavailable";
 
   const runCycle = async () => {
     setScanBusy(true);
@@ -389,7 +389,7 @@ export function LiveMarketConsole() {
           </div>
           <div>
             <span>ACTIVE ALERTS</span>
-            <strong>{telemetry ? String(activeAlerts).padStart(2, "0") : "—"}</strong>
+              <strong>{telemetry ? String(activeAlerts).padStart(2, "0") : "unavailable"}</strong>
             <small>{telemetry ? "current thresholds" : "calibrating"}</small>
           </div>
           <div>
@@ -404,7 +404,7 @@ export function LiveMarketConsole() {
                 ? `${Math.floor(secondsToCycle / 60)
                     .toString()
                     .padStart(2, "0")}:${(secondsToCycle % 60).toString().padStart(2, "0")}`
-                : "—:—"}
+                : "unavailable"}
             </strong>
             <small>
               {telemetry ? `${telemetry.stocks_scanned} stocks scanned` : "cycle scan pending"}
@@ -548,7 +548,7 @@ export function LiveMarketConsole() {
                               </small>
                             </>
                           ) : (
-                            "—"
+                            "unavailable"
                           )}
                         </td>
                         <td className="ifs-cell">
@@ -562,7 +562,7 @@ export function LiveMarketConsole() {
                               </small>
                             </>
                           ) : (
-                            "—"
+                            "unavailable"
                           )}
                         </td>
                         <td className="mini-spark-cell">
@@ -696,7 +696,7 @@ export function LiveMarketConsole() {
             </label>
             <div className="threshold-summary">
               <span className="threshold-summary-count">
-                {telemetry ? String(activeAlerts).padStart(2, "0") : "—"}
+                {telemetry ? String(activeAlerts).padStart(2, "0") : "unavailable"}
               </span>
               <span>
                 {telemetry
@@ -720,7 +720,7 @@ export function LiveMarketConsole() {
                   ? `${Math.floor(secondsToCycle / 60)
                       .toString()
                       .padStart(2, "0")}:${(secondsToCycle % 60).toString().padStart(2, "0")}`
-                  : "—:—"}
+                  : "unavailable"}
               </span>
             </div>
             <div className="cycle-meta">
@@ -798,10 +798,10 @@ export function LiveMarketConsole() {
           <div className="deep-dive-grid">
             <article>
               <span className="card-index">01 / MACRO REGIME</span>
-              <strong>{regime ? `BULL ${regime.bull}%` : "Calibrating"}</strong>
+              <strong>{regime ? "Market breadth signal active" : "Calibrating"}</strong>
               <p>
                 {regime
-                  ? `Universe aggregate · neutral ${regime.neutral}% · bear ${regime.bear}%`
+                  ? "Universe breadth and dispersion update after each completed scan."
                   : "Universe breadth updates after the next completed scan."}
               </p>
             </article>
@@ -845,15 +845,11 @@ export function LiveMarketConsole() {
               </p>
             </article>
             <article>
-              <span className="card-index">05 / ASI PROBABILITY CALIBRATION</span>
-              <strong>
-                {activeTickerMetric
-                  ? `${Math.round(activeTickerMetric.i_p * 100)}%`
-                  : "Calibrating"}
-              </strong>
+              <span className="card-index">05 / ASI SIGNAL CALIBRATION</span>
+              <strong>{activeTickerMetric ? "Signal model active" : "Calibrating"}</strong>
               <p>
                 {activeTickerMetric
-                  ? `Bull ${activeTickerMetric.boardroom_prob.bull}% · neutral ${activeTickerMetric.boardroom_prob.neutral}% · bear ${activeTickerMetric.boardroom_prob.bear}%`
+                  ? "Directional weights update after each completed scan."
                   : "Outcome weights update after the next completed scan."}
               </p>
             </article>
@@ -866,23 +862,13 @@ export function LiveMarketConsole() {
                   <div
                     className="deep-dive-prob-bar"
                     role="img"
-                    aria-label={`Bull ${activeTickerMetric.boardroom_prob.bull} percent, neutral ${activeTickerMetric.boardroom_prob.neutral} percent, bear ${activeTickerMetric.boardroom_prob.bear} percent`}
+                    aria-label="Directional signal distribution"
                   >
                     <i style={{ width: `${activeTickerMetric.boardroom_prob.bull}%` }} />
                     <i style={{ width: `${activeTickerMetric.boardroom_prob.neutral}%` }} />
                     <i style={{ width: `${activeTickerMetric.boardroom_prob.bear}%` }} />
                   </div>
-                  <div className="regime-values">
-                    <span>
-                      BULL <strong>{activeTickerMetric.boardroom_prob.bull}%</strong>
-                    </span>
-                    <span>
-                      NEUTRAL <strong>{activeTickerMetric.boardroom_prob.neutral}%</strong>
-                    </span>
-                    <span>
-                      BEAR <strong>{activeTickerMetric.boardroom_prob.bear}%</strong>
-                    </span>
-                  </div>
+                  <div className="regime-values"><span>UPWARD SIGNAL</span><span>NEUTRAL SIGNAL</span><span>DOWNWARD SIGNAL</span></div>
                 </>
               ) : (
                 <p>Outcome model populates after the next completed scan.</p>
@@ -1157,7 +1143,7 @@ function ChartDialog({
               <span>{new Date(hoveredPoint.time * (hoveredPoint.time < 1e12 ? 1000 : 1)).toLocaleString("en-US", { timeZone: "UTC" })} UTC</span>
               <span>O {money.format(hoveredPoint.open)} · H {money.format(hoveredPoint.high)} · L {money.format(hoveredPoint.low)} · C {money.format(hoveredPoint.close)}</span>
               <span>
-                VOL {hoveredPoint.volume ? number.format(hoveredPoint.volume) : "—"}
+                VOL {hoveredPoint.volume ? number.format(hoveredPoint.volume) : "unavailable"}
                 {Number.isFinite(ma50[hoverIndex ?? points.length - 1])
                   ? ` · 50 DMA ${money.format(ma50[hoverIndex ?? points.length - 1] ?? 0)}`
                   : ""}

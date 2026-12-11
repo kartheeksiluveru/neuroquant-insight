@@ -1,0 +1,59 @@
+/* NeuroQuant UI foundation: one restrained, data-first token layer. */
+:root {
+  --nq-bg: #0c0c0c;
+  --nq-surface: #111214;
+  --nq-surface-glass: rgba(17, 18, 20, 0.78);
+  --nq-border: rgba(255, 255, 255, 0.12);
+  --nq-border-strong: rgba(255, 255, 255, 0.2);
+  --nq-text: #f2f4ef;
+  --nq-text-muted: rgba(242, 244, 239, 0.62);
+  --nq-text-subtle: rgba(242, 244, 239, 0.42);
+  --nq-accent: #ccff00;
+  --nq-up: #10b981;
+  --nq-down: #ef4444;
+  --nq-warn: #f59e0b;
+  --nq-space-1: 0.5rem;
+  --nq-space-2: 1rem;
+  --nq-space-3: 1.5rem;
+  --nq-space-4: 2rem;
+  --nq-radius-sm: 0.625rem;
+  --nq-radius-md: 0.875rem;
+  --nq-radius-lg: 1.25rem;
+  --nq-radius-pill: 999px;
+  --nq-font-ui: "Space Grotesk", system-ui, sans-serif;
+  --nq-font-data: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html { font-family: var(--nq-font-ui); }
+
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--nq-accent);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button, a { transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+  button:active, a:active { transform: scale(0.98); }
+}
+
+/* Figures remain aligned and scannable throughout every data surface. */
+[data-nq-value], .mono, time, .tabular-nums {
+  font-family: var(--nq-font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass, .liquid-glass-chip, .liquid-glass-menu {
+    background: var(--nq-surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --nq-border: rgba(255, 255, 255, 0.28);
+    --nq-text-muted: rgba(242, 244, 239, 0.82);
+  }
+}

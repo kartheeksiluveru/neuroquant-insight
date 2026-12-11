@@ -43,13 +43,15 @@ export function DirectionalOutlook() {
   const sandbox = data?.cycle?.data_mode === "simulated_sandbox";
 
   const rows = (items: typeof rises, direction: "rise" | "fall") => items.length ? items.map(row => {
-    const probability = row.payload?.metric?.boardroom_prob;
+    const change = Number(row.payload?.metric?.change_pct);
+    const changeLabel = Number.isFinite(change) ? `${change >= 0 ? "+" : ""}${change.toFixed(2)}% 1H` : "1H unavailable";
+    const basis = Number.isFinite(change) ? (direction === "rise" ? "positive momentum" : "negative momentum") : "directional signal";
     return (
       <li key={`${direction}-${row.ticker}`}>
         <span className="outlook-symbol">{row.ticker}<small>{TICKER_NAMES[row.ticker]}</small></span>
         <span className="outlook-price">${Number(row.price).toFixed(2)}</span>
-        <span className="outlook-probability">{typeof (direction === "rise" ? probability?.bull : probability?.bear) === "number" ? `${direction === "rise" ? probability?.bull : probability?.bear}%` : "—"}</span>
-        <span className="outlook-signals">Vₑ {Number(row.ve ?? 0).toFixed(2)} · IFS {Number(row.ifs ?? 0).toFixed(2)}</span>
+        <span className="outlook-signals">{changeLabel}</span>
+        <span className="outlook-signals">Vₑ {row.ve == null ? "unavailable" : Number(row.ve).toFixed(2)} · IFS {row.ifs == null ? "unavailable" : Number(row.ifs).toFixed(2)} · {basis}</span>
       </li>
     );
   }) : <li className="outlook-empty">No directional signal in the latest hourly scan.</li>;
@@ -60,7 +62,7 @@ export function DirectionalOutlook() {
         <div>
           <span className="card-index">HOURLY MODEL VIEW</span>
           <h2 id="directional-outlook-title">Directional Outlook</h2>
-          <p>Assets ranked by modelled bull and bear probability. Estimates are informational, not predictions.</p>
+          <p>Signals grouped by directional momentum, volatility expectancy, and informed flow. Informational only.</p>
         </div>
         <div className="outlook-state">
           <span className={`outlook-mode ${sandbox ? "is-sandbox" : ""}`}><Radio size={13} /> {sandbox ? "SANDBOX DATA" : data?.cycle?.status?.toUpperCase() ?? "AWAITING SCAN"}</span>
