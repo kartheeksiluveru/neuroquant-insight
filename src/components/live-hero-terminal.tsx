@@ -8,8 +8,7 @@ import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { NEUROQUANT_100_UNIVERSE, TICKER_NAMES, type UniverseTicker } from "@/lib/universe";
 import type { CycleSnapshot, LivePricesResponse, StockCycleMetric } from "@/lib/market";
 
-type HistoryRange = "1m" | "1h" | "1d" | "1mo" | "6mo" | "1y";
-type HeroRange = "5s" | HistoryRange;
+type HeroRange = "1w" | "1d" | "1mo" | "1y";
 type HistoryPoint = {
   time: number;
   open: number;
@@ -49,14 +48,17 @@ type Props = {
 };
 
 const heroRanges: { key: HeroRange; label: string; note: string }[] = [
-  { key: "5s", label: "5S", note: "quote refresh" },
-  { key: "1m", label: "1M", note: "1-minute bars" },
-  { key: "1h", label: "1H", note: "hourly bars" },
+  { key: "1y", label: "1Y", note: "one year" },
+  { key: "1mo", label: "1M", note: "one month" },
+  { key: "1w", label: "1W", note: "one week" },
   { key: "1d", label: "1D", note: "one day" },
-  { key: "1mo", label: "1MO", note: "one month" },
-  { key: "6mo", label: "6MO", note: "six months" },
-  { key: "1y", label: "1YR", note: "one year" },
 ];
+const universeTickers: ReadonlySet<string> = new Set(NEUROQUANT_100_UNIVERSE);
+
+function isUniverseTicker(value: string): value is UniverseTicker {
+  return universeTickers.has(value);
+}
+
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -110,8 +112,48 @@ export function LiveHeroTerminal({
   const [showFundamentals, setShowFundamentals] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const carouselRef = useRef<HTMLIFrameElement>(null);
   const chartCardRef = useLiquidGlass<HTMLElement>();
   const signalCardRef = useLiquidGlass<HTMLElement>();
+
+  useEffect(() => {
+    const frame = carouselRef.current?.contentWindow;
+    frame?.postMessage({ type: "neuroquant:set-symbol", ticker }, window.location.origin);
+  }, [ticker]);
+
+  useEffect(() => {
+    carouselRef.current?.contentWindow?.postMessage(
+      { type: "neuroquant:set-range", range },
+      window.location.origin,
+    );
+  }, [range]);
+
+  useEffect(() => {
+    const cueCarousel = () => {
+      carouselRef.current?.contentWindow?.postMessage({ type: "neuroquant:entry-cue" }, window.location.origin);
+    };
+    window.addEventListener("neuroquant:entry-cue", cueCarousel);
+    return () => window.removeEventListener("neuroquant:entry-cue", cueCarousel);
+  }, []);
+
+  useEffect(() => {
+    const handleCarouselMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || !event.data) return;
+      if (event.data.type === "neuroquant:carousel-symbol") {
+        const value = event.data.ticker;
+        if (typeof value === "string" && isUniverseTicker(value)) onSelectTicker(value);
+      }
+      if (
+        event.data.type === "neuroquant:carousel-range" &&
+        (event.data.range === "1y" || event.data.range === "1mo" || event.data.range === "1w" || event.data.range === "1d")
+      ) {
+        setRange(event.data.range);
+        setHoverIndex(null);
+      }
+    };
+    window.addEventListener("message", handleCarouselMessage);
+    return () => window.removeEventListener("message", handleCarouselMessage);
+  }, [onSelectTicker]);
   const radarCardRef = useLiquidGlass<HTMLElement>();
   const macroCardRef = useLiquidGlass<HTMLElement>();
   const dialogCloseRef = useRef<HTMLButtonElement>(null);
@@ -127,7 +169,6 @@ export function LiveHeroTerminal({
       if (!response.ok) throw new Error("Historical price feed is unavailable");
       return response.json() as Promise<HistoryResponse>;
     },
-    enabled: range !== "5s",
     staleTime: 30_000,
     retry: 1,
   });
@@ -158,20 +199,8 @@ export function LiveHeroTerminal({
   );
 
   const points = useMemo(() => {
-    if (range === "5s") {
-      const spark = quote?.spark ?? [];
-      const endTime = Date.parse(quote?.asOfUtc ?? quote?.updated_at ?? "1970-01-01T00:00:00.000Z");
-      return spark.map((close, index) => ({
-        time: endTime - (spark.length - index - 1) * 300_000,
-        open: close,
-        high: close,
-        low: close,
-        close,
-        volume: 0,
-      }));
-    }
     return history.data?.points ?? [];
-  }, [history.data?.points, quote?.asOfUtc, quote?.spark, quote?.updated_at, range]);
+  }, [history.data?.points]);
   const closes = points.map((point) => point.close);
   const high = points.length ? Math.max(...points.map((point) => point.high)) : (quote?.price ?? 0);
   const low = points.length ? Math.min(...points.map((point) => point.low)) : (quote?.price ?? 0);
@@ -181,7 +210,7 @@ export function LiveHeroTerminal({
   const average50 = movingAverage(closes, 50);
   const average200 = movingAverage(closes, 200);
   const volumeMax = Math.max(1, ...points.map((point) => point.volume));
-  const source = range === "5s" ? quote?.source : history.data?.source;
+  const source = history.data?.source;
   const selectedPoint =
     hoverIndex === null ? points.at(-1) : points[Math.min(hoverIndex, points.length - 1)];
   const metricTime = telemetry?.cycle_at
@@ -200,11 +229,31 @@ export function LiveHeroTerminal({
   const coverageReady = Boolean(
     telemetry?.coverage_complete && prices && prices.source !== "simulated",
   );
-  const chartLoading = range !== "5s" && history.isFetching && !history.data;
+  const chartLoading = history.isFetching && !history.data;
   const inputMatches = pickerOpen && matches.length > 0;
 
   return (
     <section className="hero-live" id="home" aria-labelledby="hero-live-title">
+      <svg className="hero-orbit" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="hero-orbit-gradient" x1="0" x2="1">
+            <stop offset="0" stopColor="#8b7bff" />
+            <stop offset=".5" stopColor="#2de2c0" />
+            <stop offset="1" stopColor="#b6f23a" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#hero-orbit-gradient)" strokeWidth="1.1">
+          <ellipse cx="400" cy="400" rx="380" ry="130" opacity=".55" />
+          <ellipse cx="400" cy="400" rx="300" ry="100" opacity=".4" transform="rotate(24 400 400)" />
+          <ellipse cx="400" cy="400" rx="220" ry="74" opacity=".35" transform="rotate(-32 400 400)" />
+        </g>
+        <circle className="orbit-dot" r="3.5" fill="#b6f23a">
+          <animateMotion dur="16s" repeatCount="indefinite" path="M20,400 a380,130 0 1,0 760,0 a380,130 0 1,0 -760,0" />
+        </circle>
+        <circle className="orbit-dot" r="2.5" fill="#2de2c0">
+          <animateMotion dur="11s" repeatCount="indefinite" path="M100,400 a300,100 0 1,1 600,0 a300,100 0 1,1 -600,0" />
+        </circle>
+      </svg>
       <div className="hero-live-heading">
         <div>
           <span className="live-kicker">
@@ -411,7 +460,19 @@ export function LiveHeroTerminal({
             </div>
           </div>
 
-          <div className="hero-chart-plot" aria-busy={chartLoading}>
+          <div className="hero-chart-plot hero-chart-plot--carousel" aria-label="Interactive simulated candle carousel">
+            <iframe
+              ref={carouselRef}
+              title="NeuroQuant simulated candle carousel"
+              src="/candle-carousel.html"
+              onLoad={() => {
+                const frame = carouselRef.current?.contentWindow;
+                frame?.postMessage({ type: "neuroquant:set-symbol", ticker }, window.location.origin);
+                frame?.postMessage({ type: "neuroquant:set-range", range }, window.location.origin);
+              }}
+            />
+          </div>
+          <div className="hero-chart-plot hero-chart-plot--fallback" aria-busy={chartLoading}>
             {points.length > 1 ? (
               <svg
                 viewBox="0 0 1000 300"
@@ -551,24 +612,10 @@ export function LiveHeroTerminal({
             )}
           </div>
           <div className="hero-chart-footer">
-            <span className={source === "simulated" ? "source-note demo" : "source-note live"}>
-              {source === "simulated"
-                ? "SIMULATED FALLBACK"
-                : source === "yahoo"
-                  ? "YAHOO FINANCE"
-                  : "LIVE QUOTE"}{" "}
-              · {heroRanges.find((item) => item.key === range)?.note}
-            </span>
-            <span>
-              {points.length} bars ·{" "}
-              {range === "5s"
-                ? "price snapshots refresh every 5s"
-                : history.data?.updated_at
-                  ? `updated ${formatEasternTime(history.data.updated_at)}`
-                  : "loading source"}
-            </span>
+            <span className="source-note demo">SIMULATED CANDLE CAROUSEL · FORECAST IS ILLUSTRATIVE</span>
+            <span>Drag, scroll, or use arrow keys to explore</span>
           </div>
-          {history.isError && range !== "5s" && (
+          {history.isError && (
             <p className="hero-feed-note" role="status">
               Historical feed offline. A labeled simulated series will appear when available.
             </p>

@@ -2,17 +2,21 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import capturedCSS from "../styles/site.css?raw";
 import liquidGlassCSS from "../styles/liquid-glass.css?raw";
+import tokensCSS from "../styles/tokens.css?raw";
 import { useLiquidGlass } from "@/hooks/useLiquidGlass";
 import { NewsWire } from "@/components/news-wire";
 import { LiveMarketConsole } from "@/components/live-market-console";
 import { NeuroQuantMark } from "@/components/neuroquant-mark";
 import { ThreeLockup } from "@/components/three-lockup";
 import { newsQueryOptions } from "@/lib/news-query";
+import { loadingNewsStream } from "@/lib/news";
+import { OrbitalLaunchGate } from "@/components/orbital-launch-gate";
 
 export const Route = createFileRoute("/")({
-  loader: async ({ context }) => ({
-    news: await context.queryClient.ensureQueryData(newsQueryOptions),
-  }),
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(newsQueryOptions);
+    return { news: loadingNewsStream() };
+  },
   head: () => ({
     meta: [
       { title: "NeuroQuant — Adaptive Market Intelligence" },
@@ -44,12 +48,15 @@ function Index() {
   }, [mobileMenuOpen]);
   return (
     <>
-      <style>{`${capturedCSS}\n${liquidGlassCSS}`}</style>
+      <style>{`${tokensCSS}\n${capturedCSS}\n${liquidGlassCSS}`}</style>
       <main className="app-shell liquid-glass-backdrop isolate [overflow:hidden]">
         <div className="ambient ambient-lime right-[5%] [z-index:-1]" />
         <div className="ambient ambient-green left-[-220px] [z-index:-1]" />
         <div className={"\x67rid-texture [mask-image:linear-gradient(rgb(0,0,0)_0px,rgba(0,0,0,0)_70%)] [z-index:-1]"} />
         <header ref={topbarRef} className="topbar liquid-glass items-center gap-[20px] justify-between [z-index:5]">
+          <button className="warp-back-to-site" type="button" tabIndex={-1} aria-label="Back to landing">
+            <span>Back to landing</span>
+          </button>
           <a className="brand items-center gap-[10px]" aria-label="NeuroQuant home" href="#home">
             <ThreeLockup />
           </a>
@@ -136,6 +143,7 @@ function Index() {
           </button>
         </div>
       </main>
+      <OrbitalLaunchGate />
     </>
   );
 }

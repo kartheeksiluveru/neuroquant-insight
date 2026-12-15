@@ -1,0 +1,93 @@
+/* NeuroQuant UI foundation: one restrained, data-first token layer. */
+:root {
+  --bg-base: #07090D;
+  --bg-surface: #0E1218;
+  --bg-raised: #151B24;
+  --bg-hover: #1C2430;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #F2F5F8;
+  --text-secondary: #A3ADBA;
+  --text-tertiary: #6B7686;
+  --brand-primary: #3DD6C6;
+  --brand-primary-soft: rgba(61, 214, 198, 0.16);
+  --brand-gradient: linear-gradient(90deg, #8B8CFF 0%, #3DD6C6 50%, #C8F560 100%);
+  --market-up: #34D399;
+  --market-down: #FF5C7A;
+  --market-flat: #A3ADBA;
+  --status-live: #34D399;
+  --status-warning: #FFB547;
+  --status-neutral: #6B7686;
+  --ind-volume: rgba(61, 214, 198, 0.35);
+  --ind-ma20: #8B8CFF;
+  --ind-ma50: #FFB547;
+  --ind-ma200: #FF8FD1;
+  --ind-forecast: #C8F560;
+  --bg: var(--bg-base);
+  --ink: var(--text-primary);
+  --dim: var(--text-secondary);
+  --mut: var(--text-tertiary);
+  --teal: var(--brand-primary);
+  --vio: var(--ind-ma20);
+  --up: var(--market-up);
+  --dn: var(--market-down);
+  --amb: var(--status-warning);
+  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --nq-bg: var(--bg);
+  --nq-surface: var(--bg-surface);
+  --nq-surface-glass: rgba(14, 18, 24, 0.74);
+  --nq-border: var(--border-subtle);
+  --nq-border-strong: var(--border-strong);
+  --nq-text: var(--ink);
+  --nq-text-muted: var(--text-secondary);
+  --nq-text-subtle: var(--text-tertiary);
+  --nq-accent: var(--brand-primary);
+  --nq-up: var(--up);
+  --nq-down: var(--dn);
+  --nq-warn: var(--amb);
+  --nq-space-1: 0.5rem;
+  --nq-space-2: 1rem;
+  --nq-space-3: 1.5rem;
+  --nq-space-4: 2rem;
+  --nq-radius-sm: 0.625rem;
+  --nq-radius-md: 0.875rem;
+  --nq-radius-lg: 1.25rem;
+  --nq-radius-pill: 999px;
+  --nq-font-ui: var(--sans);
+  --nq-font-data: var(--mono);
+}
+
+html { font-family: var(--nq-font-ui); }
+
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--nq-accent);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button, a { transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+  button:active, a:active { transform: scale(0.98); }
+}
+
+/* Figures remain aligned and scannable throughout every data surface. */
+[data-nq-value], .mono, time, .tabular-nums {
+  font-family: var(--nq-font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass, .liquid-glass-chip, .liquid-glass-menu {
+    background: var(--nq-surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --nq-border: rgba(255, 255, 255, 0.28);
+    --nq-text-muted: rgba(242, 244, 239, 0.82);
+  }
+}

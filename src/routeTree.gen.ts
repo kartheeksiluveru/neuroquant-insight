@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiFundamentalsRouteImport } from './routes/api/fundamentals'
 import { Route as ApiTelemetryRouteImport } from './routes/api/telemetry'
+import { Route as ApiAiHealthRouteImport } from './routes/api/ai/health'
+import { Route as ApiAiInfluenceReviewRouteImport } from './routes/api/ai/influence-review'
+import { Route as ApiAiMasterAnalysisRouteImport } from './routes/api/ai/master-analysis'
 import { Route as ApiCycle10mRouteImport } from './routes/api/cycle/10m'
 import { Route as ApiCyclesHourlyRouteImport } from './routes/api/cycles/hourly'
 import { Route as ApiNewsStreamRouteImport } from './routes/api/news/stream'
@@ -32,6 +35,21 @@ const ApiFundamentalsRoute = ApiFundamentalsRouteImport.update({
 const ApiTelemetryRoute = ApiTelemetryRouteImport.update({
   id: '/api/telemetry',
   path: '/api/telemetry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
+  id: '/api/ai/health',
+  path: '/api/ai/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiInfluenceReviewRoute = ApiAiInfluenceReviewRouteImport.update({
+  id: '/api/ai/influence-review',
+  path: '/api/ai/influence-review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiMasterAnalysisRoute = ApiAiMasterAnalysisRouteImport.update({
+  id: '/api/ai/master-analysis',
+  path: '/api/ai/master-analysis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCycle10mRoute = ApiCycle10mRouteImport.update({
@@ -69,6 +87,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
   '/api/telemetry': typeof ApiTelemetryRouteWithChildren
+  '/api/ai/health': typeof ApiAiHealthRoute
+  '/api/ai/influence-review': typeof ApiAiInfluenceReviewRoute
+  '/api/ai/master-analysis': typeof ApiAiMasterAnalysisRoute
   '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
@@ -80,6 +101,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
   '/api/telemetry': typeof ApiTelemetryRouteWithChildren
+  '/api/ai/health': typeof ApiAiHealthRoute
+  '/api/ai/influence-review': typeof ApiAiInfluenceReviewRoute
+  '/api/ai/master-analysis': typeof ApiAiMasterAnalysisRoute
   '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
@@ -92,6 +116,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api/fundamentals': typeof ApiFundamentalsRoute
   '/api/telemetry': typeof ApiTelemetryRouteWithChildren
+  '/api/ai/health': typeof ApiAiHealthRoute
+  '/api/ai/influence-review': typeof ApiAiInfluenceReviewRoute
+  '/api/ai/master-analysis': typeof ApiAiMasterAnalysisRoute
   '/api/cycle/10m': typeof ApiCycle10mRoute
   '/api/cycles/hourly': typeof ApiCyclesHourlyRoute
   '/api/news/stream': typeof ApiNewsStreamRoute
@@ -105,6 +132,9 @@ export interface FileRouteTypes {
     | '/'
     | '/api/fundamentals'
     | '/api/telemetry'
+    | '/api/ai/health'
+    | '/api/ai/influence-review'
+    | '/api/ai/master-analysis'
     | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
@@ -116,6 +146,9 @@ export interface FileRouteTypes {
     | '/'
     | '/api/fundamentals'
     | '/api/telemetry'
+    | '/api/ai/health'
+    | '/api/ai/influence-review'
+    | '/api/ai/master-analysis'
     | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
@@ -127,6 +160,9 @@ export interface FileRouteTypes {
     | '/'
     | '/api/fundamentals'
     | '/api/telemetry'
+    | '/api/ai/health'
+    | '/api/ai/influence-review'
+    | '/api/ai/master-analysis'
     | '/api/cycle/10m'
     | '/api/cycles/hourly'
     | '/api/news/stream'
@@ -139,6 +175,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiFundamentalsRoute: typeof ApiFundamentalsRoute
   ApiTelemetryRoute: typeof ApiTelemetryRouteWithChildren
+  ApiAiHealthRoute: typeof ApiAiHealthRoute
+  ApiAiInfluenceReviewRoute: typeof ApiAiInfluenceReviewRoute
+  ApiAiMasterAnalysisRoute: typeof ApiAiMasterAnalysisRoute
   ApiCycle10mRoute: typeof ApiCycle10mRoute
   ApiCyclesHourlyRoute: typeof ApiCyclesHourlyRoute
   ApiNewsStreamRoute: typeof ApiNewsStreamRoute
@@ -167,6 +206,27 @@ declare module '@tanstack/react-router' {
       path: '/api/telemetry'
       fullPath: '/api/telemetry'
       preLoaderRoute: typeof ApiTelemetryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/health': {
+      id: '/api/ai/health'
+      path: '/api/ai/health'
+      fullPath: '/api/ai/health'
+      preLoaderRoute: typeof ApiAiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/influence-review': {
+      id: '/api/ai/influence-review'
+      path: '/api/ai/influence-review'
+      fullPath: '/api/ai/influence-review'
+      preLoaderRoute: typeof ApiAiInfluenceReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/master-analysis': {
+      id: '/api/ai/master-analysis'
+      path: '/api/ai/master-analysis'
+      fullPath: '/api/ai/master-analysis'
+      preLoaderRoute: typeof ApiAiMasterAnalysisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cycle/10m': {
@@ -230,6 +290,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiFundamentalsRoute: ApiFundamentalsRoute,
   ApiTelemetryRoute: ApiTelemetryRouteWithChildren,
+  ApiAiHealthRoute: ApiAiHealthRoute,
+  ApiAiInfluenceReviewRoute: ApiAiInfluenceReviewRoute,
+  ApiAiMasterAnalysisRoute: ApiAiMasterAnalysisRoute,
   ApiCycle10mRoute: ApiCycle10mRoute,
   ApiCyclesHourlyRoute: ApiCyclesHourlyRoute,
   ApiNewsStreamRoute: ApiNewsStreamRoute,

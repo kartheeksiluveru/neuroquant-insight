@@ -26,6 +26,20 @@ export interface NewsItem {
 export interface PluginHealth { channel: ChannelId; status: "ONLINE" | "DEGRADED"; count: number; detail: string }
 export interface VolatilitySignal { ticker: string; sigma: number }
 export interface NewsStream { items: NewsItem[]; headline_coverage: Pick<NewsItem, "channels" | "matched_tickers">[]; health: PluginHealth[]; velocity: Record<string, number>; generated_at: string; last_successful_fetch_utc?: string | null; healthy_sources_count?: number; total_sources_count?: number; volatility: VolatilitySignal[] | null; universe_provisional: boolean }
+export function loadingNewsStream(): NewsStream {
+  return {
+    items: [],
+    headline_coverage: [],
+    health: CHANNELS.map(channel => ({ channel: channel.id, status: "DEGRADED", count: 0, detail: "Connecting to live wire" })),
+    velocity: Object.fromEntries(NEUROQUANT_UNIVERSE.map(ticker => [ticker, 0])),
+    generated_at: new Date().toISOString(),
+    last_successful_fetch_utc: null,
+    healthy_sources_count: 0,
+    total_sources_count: CHANNELS.length,
+    volatility: null,
+    universe_provisional: true,
+  };
+}
 export function matchTickers(headline: string) {
   const upper = headline.toUpperCase();
   return NEUROQUANT_100_UNIVERSE.filter((ticker: UniverseTicker) => {

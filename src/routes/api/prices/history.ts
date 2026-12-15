@@ -6,6 +6,7 @@ const supportedRanges = {
   "1m": "1d",
   "1h": "1mo",
   "1d": "1d",
+  "1w": "5d",
   "1mo": "1mo",
   "6mo": "6mo",
   "1y": "1y",
@@ -19,6 +20,7 @@ const intervals: Record<keyof typeof supportedRanges, string> = {
   "1m": "1m",
   "1h": "60m",
   "1d": "5m",
+  "1w": "60m",
   "1mo": "1d",
   "6mo": "1d",
   "1y": "1d",
@@ -32,6 +34,7 @@ const historyIntervals: Record<keyof typeof supportedRanges, number> = {
   "1m": 60,
   "1h": 3_600,
   "1d": 300,
+  "1w": 3_600,
   "1mo": 86_400,
   "6mo": 86_400,
   "1y": 86_400,
@@ -43,7 +46,7 @@ const historyIntervals: Record<keyof typeof supportedRanges, number> = {
 
 function demoHistory(ticker: UniverseTicker, range: keyof typeof supportedRanges, currentPrice: number) {
   const counts: Record<keyof typeof supportedRanges, number> = {
-    "1m": 60, "1h": 32, "1d": 78, "1mo": 22, "6mo": 126, "1y": 252, "3y": 156, "5y": 260, "10y": 120, max: 240,
+    "1m": 60, "1h": 32, "1d": 78, "1w": 35, "1mo": 22, "6mo": 126, "1y": 252, "3y": 156, "5y": 260, "10y": 120, max: 240,
   };
   let seed = 2166136261;
   for (const character of `${ticker}:${range}`) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619);

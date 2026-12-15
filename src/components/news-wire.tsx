@@ -16,6 +16,7 @@ export function NewsWire({ initialData }: { initialData: NewsStream }) {
   const { data: raw, refetch, isFetching, isRefetchError } = useSuspenseQuery({
     ...newsQueryOptions,
     initialData,
+    initialDataUpdatedAt: 0,
   });
   const [now, setNow] = useState<string | null>(null);
   useEffect(() => {
