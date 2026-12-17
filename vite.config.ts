@@ -21,7 +21,7 @@ export default defineConfig(({ command, mode }) => {
         server: { entry: "server" },
       }),
       ...(command === "build"
-        ? [nitro({ preset: "cloudflare-module", plugins: ["./src/plugins/cron.ts"] })]
+        ? [nitro({ preset: "vercel", plugins: ["./src/plugins/cron.ts"] })]
         : []),
       react(),
       tailwindcss(),
