@@ -214,7 +214,9 @@ export function OrbitalLaunchGate() {
 
     const frame = (now: number) => {
       if (destroyed) return;
-      const dt = Math.max(0, (now - priorTime) / 1000);
+      // Cap frame gaps (background-tab resumes, GPU stalls) so a single late
+      // frame cannot jump the aperture from one side to the other.
+      const dt = Math.min(1 / 30, Math.max(0, (now - priorTime) / 1000));
       priorTime = now;
       if (debugProgress === null && wp !== wpT) {
         const step = dt / duration;
@@ -227,6 +229,8 @@ export function OrbitalLaunchGate() {
       const ip = clamp((WE - 0.8) / 0.2);
       const ie = 1 - (1 - ip) ** 3;
       const RX = Math.hypot(win.innerWidth, win.innerHeight) / 2 + 60;
+      // Keep the workspace in its settled/open state until the reverse dive
+      // has actually begun moving; this avoids a one-frame state snap on Back.
       const isOpen = debugProgress === null ? wpT === 1 && wp >= 1 : debugProgress === 1;
       const active = debugProgress !== null ? debugProgress > 0 : wpT === 1 || wp > 0;
 
@@ -255,7 +259,7 @@ export function OrbitalLaunchGate() {
       const beganLeaving = opened && !isOpen;
       opened = isOpen;
       gate.classList.toggle("is-open", opened);
-      landingFrame.setAttribute("aria-hidden", String(opened || wpT === 1));
+      landingFrame.setAttribute("aria-hidden", String(opened || (wpT === 1 && wp > 0)));
       if (backButton) backButton.tabIndex = opened ? 0 : -1;
       if (becameOpen) backButton?.focus({ preventScroll: true });
       if (beganLeaving) gate.classList.add("is-warping");
